@@ -12,8 +12,8 @@ if [ $(/usr/bin/id -un) != "root" ] ; then
 fi
 
 REGISTRY_HOST="registry.gitflic.ru"
-NOVOSCRIPT_REPO_KEY_URL="/astra/keys/novoscript.asc"
-NOVOSCRIPT_CODE_KEY_URL="/astra/keys/5321144613_pub.asc"
+NOVOSCRIPT_REPO_KEY_URL="https://gitflic.ru/project/novoscript/somi-devops/blob/raw?file=astra%2Fkeys%2Fnovoscript.asc"
+NOVOSCRIPT_CODE_KEY_URL="https://gitflic.ru/project/novoscript/somi-devops/blob/raw?file=astra%2Fkeys%2F5321144613_pub.asc"
 
 # change this to set initial password for router/admin user
 SET_ROUTER_ADMIN_PASSWORD="somi-admin"
@@ -57,11 +57,11 @@ log_message "output logs to $BUILD_LOG_FILE"
 
 if [ ! -s "/etc/apt/keyrings/novoscript.asc" ] ; then
   log_message "import GPG key for the novoscript production repository"
-  curl https://${REGISTRY_HOST}/company/novoscript/package/-/deb/dists/${DISTRO}/public-key.asc -o /etc/apt/keyrings/novoscript.asc || cmd_failed
+  curl https://${REGISTRY_HOST}/company/novoscript/package/-/deb/dists/alse1.8/public-key.asc -o /etc/apt/keyrings/novoscript.asc || cmd_failed
 fi
 
 if [ ! -s "/etc/apt/preferences.d/novoscript" ] ; then
-  echo "Повышаем приоритет репозитория проекта..."
+  echo "Rising novoscript repo priority..."
   mkdir -p /etc/apt/preferences.d
   cat << EOF | tee /etc/apt/preferences.d/novoscript || cmd_failed
 Package: *
@@ -72,7 +72,7 @@ EOF
 if [ ! -s "/etc/apt/sources.list.d/novoscript.list" ] ; then
   log_message "create APT config for novoscript production repository"
   cat <<EOF > "/etc/apt/sources.list.d/novoscript.list" || cmd_failed
-  echo "deb [signed-by=/etc/apt/keyrings/novoscript.asc] https://${REGISTRY_HOST}/company/novoscript/package/-/deb ${DISTRO} main" | tee /etc/apt/sources.list.d/novoscript.list
+  echo "deb [signed-by=/etc/apt/keyrings/novoscript.asc] https://${REGISTRY_HOST}/company/novoscript/package/-/deb alse1.8 main" | tee /etc/apt/sources.list.d/novoscript.list
 EOF
   /usr/bin/apt-get update || cmd_failed
 fi
@@ -147,7 +147,7 @@ log_message "initialising database"
 # su - postgres -c "/usr/bin/psql template1 -c 'CREATE USER somi WITH CREATEDB'" || :
 # su - postgres -c "/usr/bin/psql template1 -c 'CREATE DATABASE somi owner somi ENCODING UTF8'" || :
 
-/usr/share/somi/database/schema.install || cmd_failed
+/usr/share/somi/database/schema.install >> /var/log/somi/schema.install.log 2>&1 || cmd_failed
 
 log_message "init router configs"
 /usr/bin/echo "00000001" > /var/lib/somi/serial || cmd_failed
