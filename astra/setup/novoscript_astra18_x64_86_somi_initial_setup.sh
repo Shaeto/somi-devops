@@ -68,6 +68,7 @@ Package: *
 Pin: origin ${REGISTRY_HOST}
 Pin-Priority: 1000
 EOF
+fi
 
 if [ ! -s "/etc/apt/sources.list.d/novoscript.list" ] ; then
   log_message "create APT config for novoscript production repository"
@@ -99,8 +100,6 @@ log_message "allow postgres to read somi mac label"
 /usr/bin/setfacl -d -m u:postgres:r /etc/parsec/{macdb,capdb} || cmd_failed
 /usr/bin/setfacl -R -m u:postgres:r /etc/parsec/{macdb,capdb} || cmd_failed
 /usr/bin/setfacl -m u:postgres:rx /etc/parsec/{macdb,capdb} || cmd_failed
-
-/usr/sbin/pdpl-user -i 63 postgres || cmd_failed
 
 mkdir -p /var/lib/somi || cmd_failed
 
@@ -160,7 +159,7 @@ if [ ! -s /etc/ssl/private/localhost.key ] ; then
   /usr/bin/openssl req -new -x509 -nodes -days 365 -newkey rsa:4096 -keyout /etc/ssl/private/localhost.key -out /etc/ssl/certs/localhost.crt
 fi
 
-/usr/bin/systemctl restart dcmipcd.service
+/usr/bin/systemctl restart somiipcd.service
 
 log_message "restarting router"
 /usr/bin/systemctl start somid || cmd_failed
@@ -171,10 +170,10 @@ log_message "Enabling httpd service to start on boot"
 log_message "restarting apache"
 /usr/bin/systemctl start apache2 || cmd_failed
 
-/usr/bin/systemctl restart dcmworkd.service
-/usr/bin/systemctl restart dcmauditd.service
-/usr/bin/systemctl restart dcmadmind.service
-/usr/bin/systemctl restart dcmstatd.service
+/usr/bin/systemctl restart somiworkd.service
+/usr/bin/systemctl restart somiauditd.service
+/usr/bin/systemctl restart somiadmind.service
+/usr/bin/systemctl restart somistatd.service
 
 log_message "end"
 
