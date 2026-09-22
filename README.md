@@ -14,3 +14,5 @@
 ```sh
 curl -s https://gitflic.ru/project/novoscript/somi-devops/blob/raw?file=astra%2Fsetup%2Fnovoscript_astra18_x64_86_somi_initial_setup.sh | sudo bash
 ```
+
+[текст скрипта](https://gitflic.ru/project/novoscript/somi-devops/blob/raw?file=astra%2Fsetup%2Fnovoscript_astra18_x64_86_somi_initial_setup.sh)
