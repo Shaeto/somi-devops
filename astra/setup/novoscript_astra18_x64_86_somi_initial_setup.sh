@@ -111,7 +111,7 @@ if [ ! -s "/etc/digsig/keys/5321144613_pub.gpg" ] ; then
 fi
 
 log_message "install product"
-/usr/bin/apt-get install -y somi somi-ui
+/usr/bin/apt-get install -y libgost-astra somi somi-ui
 
 log_message "tune apache2 configs"
 /usr/bin/systemctl stop apache2
