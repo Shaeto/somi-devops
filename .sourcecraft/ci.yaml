@@ -37,7 +37,7 @@ tokens:
   # Имя токена в конфигурации; service_connection — имя сервисного
   # подключения к Yandex Cloud из настроек репозитория/организации.
   SERVICE_CONNECTION:
-    service_connection: SERVICE_CONNECTION
+    service_connection: registry-transport-service-connection
     scope: org
 
 workflows:
