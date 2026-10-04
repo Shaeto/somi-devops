@@ -1,0 +1,308 @@
+# =====================================================================
+# СОМИ в контейнере — манифесты Kubernetes (для версии 4.5)
+# Архитектура:
+#   - СОМИ: Deployment (1 реплика, RWO-хранилища), процессы под supervisord
+#   - PostgreSQL: отдельный StatefulSet со своим PVC
+#   - Данные: PVC somi-data -> /var/somi целиком (внутреннюю структуру
+#     создают процессы СОМИ), PVC somi-conf -> /var/lib/somi (при пустом
+#     PVC entrypoint восстанавливает заводские conffiles)
+#   - /run/somi (pid, сокеты) и /var/log/somi — emptyDir
+#   - Web: TLS терминируется на Ingress, ГОСТ-TLS до apache не нужен
+#
+# Замените значения-плейсхолдеры: пароль в Secret, storageClassName,
+# health-endpoint, хост в Ingress.
+# =====================================================================
+
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: somi
+---
+# --- Креды PostgreSQL (в реальности — через sealed-secrets /
+# --- external-secrets, не храните секрет в git)
+apiVersion: v1
+kind: Secret
+metadata:
+  name: somi-pg
+  namespace: somi
+type: Opaque
+stringData:
+  db: somi
+  user: somi
+  password: CHANGE_ME_STRONG_PASSWORD
+---
+# --- Настройки подключения к PostgreSQL. Имена переменных приведите
+# --- к тем, которые ожидает конфиг СОМИ (PGHOST/PGPORT/PGUSER/PGPASSWORD).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: somi-config
+  namespace: somi
+data:
+  PGHOST: "somi-postgres"
+  PGPORT: "5432"
+  PGDATABASE: "somi"
+  SOMI_INSTALL_SCHEMA: "1"
+---
+# --- Данные СОМИ: /var/somi целиком (RWO => 1 реплика).
+# --- Хранилища и внутренние каталоги создают процессы СОМИ сами.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: somi-data
+  namespace: somi
+spec:
+  accessModes: ["ReadWriteOnce"]
+  # storageClassName: csi-ceph-rbd      # укажите ваш класс
+  resources:
+    requests:
+      storage: 200Gi
+---
+# --- Конфигурация СОМИ: /var/lib/somi (conf, PKI, tables, documents).
+# --- При первом старте entrypoint сеет заводские conffiles.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: somi-conf
+  namespace: somi
+spec:
+  accessModes: ["ReadWriteOnce"]
+  # storageClassName: csi-ceph-rbd
+  resources:
+    requests:
+      storage: 5Gi
+---
+# --- Headless Service для StatefulSet PostgreSQL
+apiVersion: v1
+kind: Service
+metadata:
+  name: somi-postgres
+  namespace: somi
+spec:
+  clusterIP: None
+  selector:
+    app: somi-postgres
+  ports:
+    - name: pg
+      port: 5432
+      targetPort: 5432
+---
+# --- PostgreSQL: отдельный StatefulSet, данные на своём PVC
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: somi-postgres
+  namespace: somi
+spec:
+  serviceName: somi-postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app: somi-postgres
+  template:
+    metadata:
+      labels:
+        app: somi-postgres
+    spec:
+      securityContext:
+        fsGroup: 999
+      containers:
+        - name: postgres
+          image: postgres:16
+          env:
+            - name: POSTGRES_DB
+              valueFrom:
+                secretKeyRef: { name: somi-pg, key: db }
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef: { name: somi-pg, key: user }
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: somi-pg, key: password }
+            # PGDATA в поддиректории: без этого postgres не стартует
+            # на томе с lost+found
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          ports:
+            - containerPort: 5432
+              name: pg
+          volumeMounts:
+            - name: pgdata
+              mountPath: /var/lib/postgresql/data
+          resources:
+            requests:
+              memory: "512Mi"
+              cpu: "250m"
+            limits:
+              memory: "2Gi"
+              cpu: "1000m"
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "-U", "somi"]
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "somi"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+  volumeClaimTemplates:
+    - metadata:
+        name: pgdata
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        # storageClassName: csi-ceph-rbd
+        resources:
+          requests:
+            storage: 50Gi
+---
+# --- HTTP-сервис СОМИ: для клиента стандартный порт 80 (HTTP),
+# --- TLS терминируется на Ingress; внутри контейнера apache слушает 8080
+apiVersion: v1
+kind: Service
+metadata:
+  name: somi-app
+  namespace: somi
+spec:
+  selector:
+    app: somi
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+---
+# --- DICOM-порт: NodePort, чтобы модальности/PACS извне кластера
+# --- могли подключаться по C-STORE (адрес узла:30104)
+apiVersion: v1
+kind: Service
+metadata:
+  name: somi-dicom
+  namespace: somi
+spec:
+  type: NodePort
+  selector:
+    app: somi
+  ports:
+    - name: dicom
+      port: 104
+      targetPort: 104
+      nodePort: 30104
+---
+# --- СОМИ: 1 реплика (RWO), стратегия Recreate — обязательна при RWO
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: somi
+  namespace: somi
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: somi
+  template:
+    metadata:
+      labels:
+        app: somi
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+      # Ждём готовности PostgreSQL перед стартом СОМИ
+      initContainers:
+        - name: wait-for-postgres
+          image: postgres:16
+          command:
+            - sh
+            - -c
+            - until pg_isready -h somi-postgres -p 5432 -U "$PG_USER"; do sleep 2; done
+          env:
+            - name: PG_USER
+              valueFrom:
+                secretKeyRef: { name: somi-pg, key: user }
+      containers:
+        - name: somi
+          image: registry.astralinux.ru/<ORG>/somi:TAG
+          ports:
+            - containerPort: 8080
+              name: http
+            - containerPort: 104
+              name: dicom
+          volumeMounts:
+            # данные СОМИ целиком: хранилища + внутренняя структура,
+            # которую создают процессы
+            - name: data
+              mountPath: /var/somi
+            # конфиги/PKI: entrypoint сеет заводские conffiles,
+            # если том пуст
+            - name: conf
+              mountPath: /var/lib/somi
+            - name: run
+              mountPath: /run/somi
+            - name: logs
+              mountPath: /var/log/somi
+          resources:
+            requests:
+              memory: "1Gi"
+              cpu: "500m"
+            limits:
+              memory: "4Gi"
+              cpu: "2000m"
+          readinessProbe:
+            httpGet:
+              path: /healthz      # замените на реальный health-endpoint СОМИ
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 30
+            periodSeconds: 20
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: somi-data
+        - name: conf
+          persistentVolumeClaim:
+            claimName: somi-conf
+        - name: run
+          emptyDir: {}
+        - name: logs
+          emptyDir: {}
+---
+# --- Ingress: HTTPS-терминация, маршрутизация по host на somi-app.
+# --- Сертификат — через cert-manager (TLS-секрет), ГОСТ-TLS до apache
+# --- не требуется, терминация полностью на ingress.
+# --- WAMP over WebSocket (/wamp) работает через ingress-контроллер
+# --- с включённым апгрейдом (nginx, traefik — по умолчанию).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: somi
+  namespace: somi
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+    # аплоады DICOM-файлов могут быть большими
+    nginx.ingress.kubernetes.io/proxy-body-size: "1024m"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - somi.novoscript.ru
+      secretName: somi-tls         # создаёт cert-manager
+  rules:
+    - host: somi.novoscript.ru
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: somi-app
+                port:
+                  number: 80

@@ -1,0 +1,11 @@
+# .dockerignore — не тащим в сборку лишнее
+.git
+.gitignore
+**/__pycache__
+**/*.pyc
+tests/
+docs/
+*.md
+k8s/
+Dockerfile
+.dockerignore
