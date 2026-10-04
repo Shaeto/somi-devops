@@ -38,7 +38,7 @@ tokens:
   # подключения к Yandex Cloud из настроек репозитория/организации.
   SERVICE_CONNECTION:
     service_connection: SERVICE_CONNECTION
-    scope: repo
+    scope: org
 
 workflows:
   build-and-push-somi:
