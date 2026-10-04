@@ -119,6 +119,7 @@ workflows:
                 fi
                 echo "VERSION=$VERSION" > /tmp/somi-version
               - . /tmp/somi-version
+              - echo "path $REGISTRY/$REGISTRY_PATH/$IMAGE_NAME:$VERSION"
               - docker tag somi:ci "$REGISTRY/$REGISTRY_PATH/$IMAGE_NAME:$VERSION"
               - docker tag somi:ci "$REGISTRY/$REGISTRY_PATH/$IMAGE_NAME:latest"
               - docker push "$REGISTRY/$REGISTRY_PATH/$IMAGE_NAME:$VERSION"
