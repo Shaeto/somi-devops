@@ -121,4 +121,4 @@ workflows:
               - docker push "$REGISTRY/$REGISTRY_PATH/$IMAGE_NAME:$VERSION"
               - docker push "$REGISTRY/$REGISTRY_PATH/$IMAGE_NAME:latest"
               - docker logout "$REGISTRY"
-              - echo "Готово: $REGISTRY/$REGISTRY_PATH/$IMAGE_NAME:$VERSION (+latest)"
+              - 'echo "Готово: $REGISTRY/$REGISTRY_PATH/$IMAGE_NAME:$VERSION (+latest)"'
