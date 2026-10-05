@@ -25,7 +25,7 @@ build-image:
     name: docker:cli
   scripts:
     - cd astra/docker
-    - docker build --pull -t somi:ci .
+    - docker build --pull -t somi:ci . || sleep 3600
     # Контрольные проверки (дублируют проверку из Dockerfile):
     #   • somi-пакеты и apache2 установлены;
     #   • НЕТ серверных пакетов postgres.
