@@ -12,6 +12,7 @@ variables:
   IMAGE_TAG:
     description: "Тег образа (например 4.5.0); пусто — из git-тега или SHA"
     value: ""
+  SOMI_REGISTRY: "$CI_REGISTRY/project/novoscript"
 
 stages:
   - build
@@ -25,7 +26,7 @@ build-image:
     name: docker:cli
   scripts:
     - cd astra/docker
-    - docker build --pull -t somi:ci . || sleep 3600
+    - docker build --pull -t somi:ci .
     # Контрольные проверки (дублируют проверку из Dockerfile):
     #   • somi-пакеты и apache2 установлены;
     #   • НЕТ серверных пакетов postgres.
@@ -61,9 +62,9 @@ push-image:
         VERSION="${CI_COMMIT_SHA:0:8}"
         echo "Git-тега нет, использую SHA коммита: $VERSION"
       fi
-    - docker tag somi:ci "$CI_REGISTRY_IMAGE/somi:$VERSION"
-    - docker tag somi:ci "$CI_REGISTRY_IMAGE/somi:latest"
-    - docker push "$CI_REGISTRY_IMAGE/somi:$VERSION"
-    - docker push "$CI_REGISTRY_IMAGE/somi:latest"
+    - docker tag somi:ci "$SOMI_REGISTRY/somi:$VERSION"
+    - docker tag somi:ci "$SOMI_REGISTRY/somi:latest"
+    - docker push "$SOMI_REGISTRY/somi:$VERSION"
+    - docker push "$SOMI_REGISTRY/somi:latest"
     - docker logout "$CI_REGISTRY"
-    - 'echo "Готово: $CI_REGISTRY_IMAGE/somi:$VERSION (+latest)"'
+    - 'echo "Готово: $SOMI_REGISTRY/somi:$VERSION (+latest)"'
