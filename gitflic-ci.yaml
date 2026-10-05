@@ -12,7 +12,7 @@ variables:
   IMAGE_TAG:
     description: "Тег образа (например 4.5.0); пусто — из git-тега или SHA"
     value: ""
-  SOMI_REGISTRY: "$CI_REGISTRY/project/novoscript"
+  SOMI_REGISTRY: "$CI_REGISTRY/company/novoscript"
 
 stages:
   - build
