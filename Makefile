@@ -1,2 +1,2 @@
-docker-somi-alse18:
-	cd astra/docker && docker build -t somi45 .
+somi-docker:
+	cd astra/docker && make

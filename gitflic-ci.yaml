@@ -1,0 +1,69 @@
+# =====================================================================
+# GitFlic CI/CD — сборка образа СОМИ и выгрузка в контейнерный реестр
+# =====================================================================
+
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+    # при необходимости добавить и запуск через REST-API:
+    # - if: '$CI_PIPELINE_SOURCE == "api"'
+
+variables:
+  IMAGE_TAG:
+    description: "Тег образа (например 4.5.0-48); пусто — из git-тега или SHA"
+    value: ""
+
+stages:
+  - build
+  - push
+
+build-image:
+  stage: build
+  tags:
+    - docker
+  image:
+    name: docker:cli
+  scripts:
+    - cd astra/docker
+    - docker build --pull -t somi:ci .
+    # Контрольные проверки (дублируют проверку из Dockerfile):
+    #   • somi-пакеты и apache2 установлены;
+    #   • НЕТ серверных пакетов postgres.
+    - |
+      docker run --rm --entrypoint /bin/sh somi:ci -c '
+        echo "=== Установленные пакеты СОМИ и apache2 ===";
+        dpkg -l | grep -E "^ii\s+(somi|somi-core|somi-ui|somi-ohif-viewer|apache2)" || {
+          echo "FATAL: пакеты СОМИ не установлены"; exit 1; }
+        echo "=== Проверка на сервер postgres ===";
+        if dpkg -l | grep -E "^ii\s+postgresql-([0-9]+|common)\s"; then
+          echo "FATAL: сервер postgresql попал в образ"; exit 1
+        fi
+        echo "Проверки пройдены"'
+
+push-image:
+  stage: push
+  tags:
+    - docker
+  image:
+    name: docker:cli
+  needs: ["build-image"]
+  scripts:
+    # Авторизация: CI_REGISTRY_USER / GITFLIC_TRANSPORT_TOKEN
+    - echo "$GITFLIC_TRANSPORT_TOKEN" | docker login "$CI_REGISTRY" --username "$CI_REGISTRY_USER" --password-stdin
+    - |
+      if [ -n "$IMAGE_TAG" ]; then
+        VERSION="$IMAGE_TAG"
+        echo "Тег из параметров запуска: $VERSION"
+      elif [ -n "$CI_COMMIT_TAG" ]; then
+        VERSION="${CI_COMMIT_TAG#v}"
+        echo "Git-тег: $VERSION"
+      else
+        VERSION="${CI_COMMIT_SHA:0:8}"
+        echo "Git-тега нет, использую SHA коммита: $VERSION"
+      fi
+    - docker tag somi:ci "$CI_REGISTRY_IMAGE/somi:$VERSION"
+    - docker tag somi:ci "$CI_REGISTRY_IMAGE/somi:latest"
+    - docker push "$CI_REGISTRY_IMAGE/somi:$VERSION"
+    - docker push "$CI_REGISTRY_IMAGE/somi:latest"
+    - docker logout "$CI_REGISTRY"
+    - echo "Готово: $CI_REGISTRY_IMAGE/somi:$VERSION (+latest)"
