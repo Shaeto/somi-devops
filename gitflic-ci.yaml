@@ -4,13 +4,13 @@
 
 workflow:
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "web"'
-    # при необходимости добавить и запуск через REST-API:
-    # - if: '$CI_PIPELINE_SOURCE == "api"'
+    - if: $CI_PIPELINE_SOURCE == "web"
+      when: always
+    - when: never
 
 variables:
   IMAGE_TAG:
-    description: "Тег образа (например 4.5.0-48); пусто — из git-тега или SHA"
+    description: "Тег образа (например 4.5.0); пусто — из git-тега или SHA"
     value: ""
 
 stages:
