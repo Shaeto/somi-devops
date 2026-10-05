@@ -66,4 +66,4 @@ push-image:
     - docker push "$CI_REGISTRY_IMAGE/somi:$VERSION"
     - docker push "$CI_REGISTRY_IMAGE/somi:latest"
     - docker logout "$CI_REGISTRY"
-    - echo "Готово: $CI_REGISTRY_IMAGE/somi:$VERSION (+latest)"
+    - 'echo "Готово: $CI_REGISTRY_IMAGE/somi:$VERSION (+latest)"'
