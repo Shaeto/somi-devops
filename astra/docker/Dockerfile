@@ -53,8 +53,38 @@ RUN sed -i 's/^export APACHE_RUN_USER=.*/export APACHE_RUN_USER=somi/' /etc/apac
     sed -i 's/^export APACHE_RUN_GROUP=.*/export APACHE_RUN_GROUP=somi/' /etc/apache2/envvars
 # 3) Заглушаем предупреждение о ServerName
 RUN echo "ServerName localhost" >> /etc/apache2/apache2.conf
-# 4) Логи apache — в stdout/stderr, чтобы их собирал Kubernetes
-RUN sed -i 's#^ErrorLog .*#ErrorLog /dev/stderr#' /etc/apache2/apache2.conf
+# 4) Логи apache — в stdout/stderr, чтобы их собирал Kubernetes.
+# ВАЖНО: в глобальном apache2.conf ErrorLog заменён на /dev/stderr, но vhost
+# somi.conf (пакет somi-ui) задаёт СВОЙ ErrorLog/TransferLog
+# (${APACHE_LOG_DIR}/somi_error.log и т.д.) — директива в vhost перекрывает
+# глобальную. А пакет apache2 создаёт /var/log/apache2 с правами
+# 0750 root:adm (файлы 0640 root:adm) — apache от somi (UID 10001) открыть
+# их не может, и при первом же старте он упадёт с "AH00098: unable to open
+# logs"/"AH00106". Поэтому:
+#   a) все логи vhost somi перенаправляем в stdout/stderr;
+#   b) отключаем 000-default (тоже пишет в /var/log/apache2 и, главное,
+#      становится vhost-ом по умолчанию для запросов с чужим Host — до somi
+#      они бы не дошли);
+#   c) отключаем other-vhosts-access-log (CustomLog в /var/log/apache2 для
+#      vhost-ов без своего лога);
+#   d) на всякий случай отдаём somi /var/log/apache2 — страховка, если
+#      какая-то конфигурация всё же решит писать лог в файл.
+RUN set -eux; \
+    sed -i 's#^ErrorLog .*#ErrorLog /dev/stderr#' /etc/apache2/apache2.conf; \
+    sed -i -e 's#${APACHE_LOG_DIR}/somi_error.log#/dev/stderr#g' \
+           -e 's#${APACHE_LOG_DIR}/somi_access.log#/dev/stdout#g' \
+           -e 's#${APACHE_LOG_DIR}/somi_ssl_error.log#/dev/stderr#g' \
+           -e 's#${APACHE_LOG_DIR}/somi_ssl_access.log#/dev/stdout#g' \
+           -e 's#${APACHE_LOG_DIR}/somi_ssl_request.log#/dev/stdout#g' \
+           /etc/apache2/sites-available/somi.conf; \
+    a2dissite 000-default || true; \
+    a2disconf other-vhosts-access-log || true; \
+    # выключаем режим мандатной/доменной авторизации пользователей
+    /usr/bin/sed -i "s/^[[:blank:]\#]*AstraMode.*on.*$/AstraMode off/" /etc/apache2/apache2.conf || true; \
+    # выключаем аудит
+    /usr/bin/sed -i "s/^[[:blank:]\#]*AstraAudit.*on.*$/AstraAudit off/" /etc/apache2/apache2.conf || true; \
+    mkdir -p /var/log/apache2; \
+    chown -R 10001:10001 /var/log/apache2
 # Каталог pid apache (envvars: APACHE_PID_FILE=/var/run/apache2/...)
 RUN mkdir -p /var/run/apache2 && chown -R 10001:10001 /var/run/apache2
 
@@ -110,6 +140,9 @@ RUN set -eux; \
     # в IfModule mod_ssl.c, без модуля он игнорируется, и apache не
     # пытается слушать 443 от имени непривилегированного пользователя.
     a2dismod ssl -f || true; \
+    # выключаем принудительный проброс на https
+    echo "Define SOMI_DISABLE_HTTPS_REDIRECT true" > /etc/apache2/conf.d/somi.d/general-demobox.conf || true; \
+    echo "Define SOMI_PRODUCTION true" >> /etc/apache2/conf.d/somi.d/general-demobox.conf || true; \
     a2ensite somi || true
 
 # --- Сидирование /var/lib/somi ---------------------------------------
