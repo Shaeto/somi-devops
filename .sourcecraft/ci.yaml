@@ -104,14 +104,9 @@ workflows:
                 fi
                 echo "VERSION=$VERSION" > /tmp/somi-version
               - . /tmp/somi-version
-              - echo "docker tag somi:ci $REGISTRY/$REGISTRY_PATH/$IMAGE_NAME:$VERSION"
               - docker tag somi:ci "$REGISTRY/$REGISTRY_PATH/$IMAGE_NAME:$VERSION"
-              - echo "docker tag somi:ci $REGISTRY/$REGISTRY_PATH/$IMAGE_NAME:latest"
               - docker tag somi:ci "$REGISTRY/$REGISTRY_PATH/$IMAGE_NAME:latest"
-              - echo "docker push $REGISTRY/$REGISTRY_PATH/$IMAGE_NAME:$VERSION"
               - docker push "$REGISTRY/$REGISTRY_PATH/$IMAGE_NAME:$VERSION"
-              - echo "docker push $REGISTRY/$REGISTRY_PATH/$IMAGE_NAME:latest"
               - docker push "$REGISTRY/$REGISTRY_PATH/$IMAGE_NAME:latest"
-              - echo "docker logout $REGISTRY"
               - docker logout "$REGISTRY"
               - 'echo "Готово: $REGISTRY/$REGISTRY_PATH/$IMAGE_NAME:$VERSION (+latest)"'
