@@ -3,11 +3,13 @@
 #
 # Запуск:
 #   docker compose up --build
-#   Web UI:   http://localhost:8080
+#   Web UI:   https://localhost:8443
 #   DICOM:    localhost:11104 (порт 104 внутри контейнера)
 #
 # Пароль БД и порты — демонстрационные.
 # =====================================================================
+
+name: somi_demo
 
 services:
   # ---------------- TLS-прокси (Caddy) ---------------------------------
@@ -20,26 +22,15 @@ services:
     #   image: registry.gitflic.ru/caddy:2
     restart: unless-stopped
     ports:
-      - "1080:80"     # ACME HTTP-01 challenge + редирект на https
-      - "1443:443"
+      - "8443:443"
     environment:
       # Домен для Let's Encrypt. Пусто → self-signed (tls internal)
       SOMI_DOMAIN: ""
       # почта для уведомлений Let's Encrypt (опционально)
       SOMI_TLS_EMAIL: "admin@example.invalid"
-    command: >
-      sh -c '
-        if [ -n "$${SOMI_DOMAIN}" ]; then
-          printf "{\n  email %s\n}\n\n%s {\n  reverse_proxy somi:8080\n}\n" \
-            "${SOMI_TLS_EMAIL:-admin@example.invalid}" "$${SOMI_DOMAIN}" \
-            > /etc/caddy/Caddyfile;
-          echo "TLS: Let''s Encrypt для $${SOMI_DOMAIN}";
-        else
-          printf ":443 {\n  tls internal\n  reverse_proxy somi:8080\n}\n" \
-            > /etc/caddy/Caddyfile;
-          echo "TLS: self-signed (tls internal), SOMI_DOMAIN не задан";
-        fi;
-        exec caddy run --config /etc/caddy/Caddyfile'
+    configs:
+      - source: somi_caddyfile
+        target: /etc/caddy/Caddyfile
     volumes:
       - caddy-data:/data    # сертификаты и ключи (LE / internal CA)
       - caddy-config:/config
@@ -48,9 +39,9 @@ services:
 
   # ---------------- PostgreSQL ----------------------------------------
   postgres:
-    image: postgres:16-alpine
+    image: postgres:15-alpine
     # Если Docker Hub недоступен — прокси реестра GitFlic:
-    #  image: registry.gitflic.ru/postgres:16-alpine
+    #  image: registry.gitflic.ru/postgres:15-alpine
     environment:
       POSTGRES_DB: somi
       POSTGRES_USER: somi
@@ -73,7 +64,8 @@ services:
     ## контекст сборки — каталог с Dockerfile
     #build: .
     ## Либо готовый образ из реестра вместо сборки:
-    image: registry.gitflic.ru/company/novoscript/somi:latest
+    # image: registry.gitflic.ru/company/novoscript/somi:latest
+    image: somi:latest
     depends_on:
       postgres:
         condition: service_healthy
@@ -85,16 +77,12 @@ services:
       PGUSER: somi
       PGPASSWORD: somi_demo
       PGDATABASE: somi
-      # Установка схемы при первом старте (schema.install)
+      # Установка или обновление схемы при старте (schema.install)
       SOMI_INSTALL_SCHEMA: "1"
       # Язык интерфейса (при необходимости):
       LANG: ru_RU.UTF-8
       TZ: Europe/Moscow
     ports:
-      # Web UI / DICOMweb (apache в контейнере на 8080)
-      # 8080 наружу НЕ публикуем: web-трафик идёт через caddy
-      # оставлено для отладки
-      # - "8080:8080"
       # DICOM C-STORE. На хосте 11104, чтобы не требовать root и не
       # конфликтовать с существующими службами
       - "11104:104"
@@ -108,6 +96,9 @@ services:
       # Логи можно смотреть в контейнере: docker compose exec somi ls /var/log/somi
       # либо раскомментируйте bind-том:
       # - ./logs:/var/log/somi
+      # Все .sh файлы из init.d папки выполняются автоматически при каждом старте контейнера
+      # мы используем это для инициализации демонстрационной среды
+      - ./init.d:/docker-entrypoint-init.d:ro
     healthcheck:
       # Все процессы supervisord должны быть в состоянии RUNNING
       test: ["CMD-SHELL", "supervisorctl status | grep -q RUNNING && ! supervisorctl status | grep -qv RUNNING"]
@@ -123,3 +114,21 @@ volumes:
   somi-conf:
   caddy-data:
   caddy-config:
+
+configs:
+  somi_caddyfile:
+    content: |
+      {
+          # отключаем авто-конфигурацию переброса 80->443
+          auto_https disable_redirects
+      }
+      https://localhost {
+          # Используем внутренний генератор сертификатов
+          tls internal
+          # Перенаправляем трафик на стандартный HTTP-порт контейнера somi
+          reverse_proxy somi:8080 {
+              header_up X-Real-IP {remote_host}
+              header_up X-Forwarded-For {remote_host}
+              header_up X-Forwarded-Proto {scheme}
+          }
+      }

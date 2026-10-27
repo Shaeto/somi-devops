@@ -38,9 +38,25 @@ mkdir -p /var/somi /var/run/somi /var/run/somi/session/php /var/log/somi \
 if [ "${SOMI_INSTALL_SCHEMA:-0}" = "1" ] && [ -n "${PGHOST:-}" ] && [ -n "${PGUSER:-}" ]; then
     export PGHOST PGPORT="${PGPORT:-5432}"
     export PGUSER PGDATABASE="${PGDATABASE:-somi}"
+    echo "Создание пользователя БД ${PGDATABASE} на ${PGHOST} и предоставление ему прав..."
+    /usr/bin/psql template1 --variable=DATABASE=${PGDATABASE} -f \
+        /usr/share/somi/database/pgsql/0.01/000_init_pgsql.sql || true
     echo "Инициализация схемы БД ${PGDATABASE} на ${PGHOST}..."
     /usr/share/somi/database/schema.install -d "${PGDATABASE}" || \
         echo "WARN: schema.install вернул ошибку — если база уже инициализирована, это нормально" >&2
+fi
+
+INIT_DIR="/docker-entrypoint-init.d"
+if [ -d "$INIT_DIR" ]; then
+    echo "=== Запуск скриптов инициализации из $INIT_DIR ==="
+    for file in "$INIT_DIR"/*.sh; do
+        if [ -f "$file" ]; then
+            echo "--> Запуск $file..."
+            sh "$file"
+            echo "--> Завершено: $file (Код возврата: $?)"
+            echo "------------------------------------"
+        fi
+    done
 fi
 
 # Все дальнейшие шаги — от имени пользователя СОМИ (UID 10001)

@@ -75,7 +75,10 @@ docker exec -it somi-test supervisorctl status
 
 ## Проверки перед сборкой в прод
 1. Порты: apache на 8080; основной сервис СОМИ слушает внутренний порт — в vhost apache пропишите proxy_pass на него.
-2. Логи apache уходят в /dev/stderr; если СОМИ переопределяет ErrorLog в своём vhost — замените и там.
+2. Логи apache: глобальный ErrorLog (apache2.conf) и ErrorLog/TransferLog в vhost somi.conf
+   перенаправлены в /dev/stderr и /dev/stdout (sed по somi.conf в Dockerfile); 000-default и
+   other-vhosts-access-log отключены; /var/log/apache2 отдан пользователю somi как страховка.
+   Если при обновлении СОМИ vhost изменится — проверьте sed-паттерны в Dockerfile.
 3. `stopwaitsecs=60` для somid — проверьте время закрытия DICOM-соединений.
 4. UID 10001 (Dockerfile) совпадает с `runAsUser` в манифестах Kubernetes.
 5. Схема БД: в манифестах установите переменную `SOMI_INSTALL_SCHEMA=1` или запускайте schema.install отдельным Job'ом.

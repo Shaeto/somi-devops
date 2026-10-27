@@ -9,24 +9,55 @@ workflow:
     - when: never
 
 variables:
-  IMAGE_TAG:
-    description: "Тег образа (например 4.5.0); пусто — из git-тега или SHA"
+  IMAGE_NAME:
+    description: "Имя контейнера"
+    value: "somi"
+  SOMI_VERSION:
+    description: "Версия СОМИ на основе которой собирается контейнер"
+    value: "4.5.49-1"
+  SOMI_GIT_COMMIT:
+    description: "Коммит исходного кода СОМИ - при наличии добавляется к тэгу контейнера"
     value: ""
+  SOMI_OHIF_VERSION:
+    description: "Версия DICOM-вьювера OHIF интегрируемого в сборку"
+    value: "3.13.13-1"
   SOMI_REGISTRY: "$CI_REGISTRY/company/novoscript"
 
 stages:
+  - prepare
   - build
   - push
 
+prepare_version:
+  stage: prepare
+  script:
+    - |
+      if [ -n "$SOMI_GIT_COMMIT" ]; then
+        IMAGE_VERSION="${SOMI_VERSION}-sha-${SOMI_GIT_COMMIT}"
+      elif [ -n "$CI_COMMIT_TAG" ]; then
+        IMAGE_VERSION="${SOMI_VERSION}-sha-${$CI_COMMIT_TAG}"
+      else
+        IMAGE_VERSION="${SOMI_VERSION}"
+      fi
+      echo "IMAGE_NAME: $IMAGE_NAME"
+      echo "IMAGE_VERSION: $IMAGE_VERSION"
+    - echo "IMAGE_VERSION=${IMAGE_VERSION}" >> build.env
+  artifacts:
+    reports:
+      dotenv: build.env
+
 build-image:
   stage: build
+  needs:
+    - job: prepare_version
   tags:
     - docker
   image:
     name: docker:cli
   scripts:
     - cd astra/docker
-    - docker build --pull -t somi:ci .
+    - docker build --pull --build-arg SOMI_VERSION=$SOMI_VERSION --build-arg SOMI_GIT_COMMIT=$SOMI_GIT_COMMIT --build-arg SOMI_OHIF_VERSION=$SOMI_OHIF_VERSION -t $IMAGE_NAME:$IMAGE_VERSION .
+
     # Контрольные проверки (дублируют проверку из Dockerfile):
     #   • somi-пакеты и apache2 установлены;
     #   • НЕТ серверных пакетов postgres.
@@ -43,6 +74,8 @@ build-image:
 
 push-image:
   stage: push
+  needs:
+    - job: prepare_version
   tags:
     - docker
   image:
@@ -51,20 +84,9 @@ push-image:
   scripts:
     # Авторизация: CI_REGISTRY_USER / GITFLIC_TRANSPORT_TOKEN
     - echo "$GITFLIC_TRANSPORT_TOKEN" | docker login "$CI_REGISTRY" --username "$CI_REGISTRY_USER" --password-stdin
-    - |
-      if [ -n "$IMAGE_TAG" ]; then
-        VERSION="$IMAGE_TAG"
-        echo "Тег из параметров запуска: $VERSION"
-      elif [ -n "$CI_COMMIT_TAG" ]; then
-        VERSION="${CI_COMMIT_TAG#v}"
-        echo "Git-тег: $VERSION"
-      else
-        VERSION="${CI_COMMIT_SHA:0:8}"
-        echo "Git-тега нет, использую SHA коммита: $VERSION"
-      fi
-    - docker tag somi:ci "$SOMI_REGISTRY/somi:$VERSION"
-    - docker tag somi:ci "$SOMI_REGISTRY/somi:latest"
-    - docker push "$SOMI_REGISTRY/somi:$VERSION"
-    - docker push "$SOMI_REGISTRY/somi:latest"
+    - docker tag somi:ci "$SOMI_REGISTRY/$IMAGE_NAME:$IMAGE_VERSION"
+    - docker tag somi:ci "$SOMI_REGISTRY/$IMAGE_NAME:latest"
+    - docker push "$SOMI_REGISTRY/$IMAGE_NAME:$IMAGE_VERSION"
+    - docker push "$SOMI_REGISTRY/$IMAGE_NAME:latest"
     - docker logout "$CI_REGISTRY"
-    - 'echo "Готово: $SOMI_REGISTRY/somi:$VERSION (+latest)"'
+    - 'echo "Готово: $SOMI_REGISTRY/$IMAGE_NAME:$IMAGE_VERSION (+latest)"'

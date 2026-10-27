@@ -54,29 +54,18 @@ RUN sed -i 's/^export APACHE_RUN_USER=.*/export APACHE_RUN_USER=somi/' /etc/apac
 # 3) Заглушаем предупреждение о ServerName
 RUN echo "ServerName localhost" >> /etc/apache2/apache2.conf
 # 4) Логи apache — в stdout/stderr, чтобы их собирал Kubernetes.
-# ВАЖНО: в глобальном apache2.conf ErrorLog заменён на /dev/stderr, но vhost
-# somi.conf (пакет somi-ui) задаёт СВОЙ ErrorLog/TransferLog
-# (${APACHE_LOG_DIR}/somi_error.log и т.д.) — директива в vhost перекрывает
-# глобальную. А пакет apache2 создаёт /var/log/apache2 с правами
-# 0750 root:adm (файлы 0640 root:adm) — apache от somi (UID 10001) открыть
-# их не может, и при первом же старте он упадёт с "AH00098: unable to open
-# logs"/"AH00106". Поэтому:
-#   a) все логи vhost somi перенаправляем в stdout/stderr;
-#   b) отключаем 000-default (тоже пишет в /var/log/apache2 и, главное,
-#      становится vhost-ом по умолчанию для запросов с чужим Host — до somi
-#      они бы не дошли);
-#   c) отключаем other-vhosts-access-log (CustomLog в /var/log/apache2 для
-#      vhost-ов без своего лога);
-#   d) на всякий случай отдаём somi /var/log/apache2 — страховка, если
-#      какая-то конфигурация всё же решит писать лог в файл.
+# Пакет apache2 создаёт /var/log/apache2 с правами 0750 root:adm (файлы
+# 0640 root:adm) — apache от somi (UID 10001) открыть их не может, и при
+# первом же старте он упадёт с "AH00098: unable to open logs"/"AH00106".
+# Здесь правим только конфиги самого apache2 (пакет уже установлен):
+#   - глобальный ErrorLog -> /dev/stderr;
+#   - a2dissite 000-default: пишет в /var/log/apache2 и, главное, стал бы
+#     vhost-ом по умолчанию для запросов с чужим Host;
+#   - a2disconf other-vhosts-access-log: CustomLog в /var/log/apache2.
+# Лог-директивы vhost somi.conf (файл появляется при установке somi-ui)
+# правятся ПОСЛЕ установки пакетов — см. блок «Пакеты СОМИ из репозитория».
 RUN set -eux; \
     sed -i 's#^ErrorLog .*#ErrorLog /dev/stderr#' /etc/apache2/apache2.conf; \
-    sed -i -e 's#${APACHE_LOG_DIR}/somi_error.log#/dev/stderr#g' \
-           -e 's#${APACHE_LOG_DIR}/somi_access.log#/dev/stdout#g' \
-           -e 's#${APACHE_LOG_DIR}/somi_ssl_error.log#/dev/stderr#g' \
-           -e 's#${APACHE_LOG_DIR}/somi_ssl_access.log#/dev/stdout#g' \
-           -e 's#${APACHE_LOG_DIR}/somi_ssl_request.log#/dev/stdout#g' \
-           /etc/apache2/sites-available/somi.conf; \
     a2dissite 000-default || true; \
     a2disconf other-vhosts-access-log || true; \
     # выключаем режим мандатной/доменной авторизации пользователей
@@ -93,9 +82,17 @@ RUN mkdir -p /var/run/apache2 && chown -R 10001:10001 /var/run/apache2
 # отпечатка (TOFU-защита): ключ RSA "OOO NovoScript (repository key 2025)"
 # <info@novoscript.ru>, отпечаток зафиксирован в ARG NOVOSCRIPT_KEY_FP.
 # Если ключ в репозитории сменят — сборка упадёт, и это правильно.
-ARG SOMI_VERSION=4.5.0-48
-# OHIF Viewer — отдельная версия от основной линейки СОМИ
-ARG SOMI_OHIF_VERSION=3.13.12-1
+
+# данные о версии СОМИ, будет использовано для установки пакетов и свойств контейнера
+ARG SOMI_VERSION=unknown
+ARG SOMI_GIT_COMMIT=unknown
+
+# Записываем их в стандартизированные лейблы (OCI Image Spec)
+LABEL org.opencontainers.image.version=$SOMI_VERSION
+LABEL org.opencontainers.image.revision=$SOMI_GIT_COMMIT
+
+# OHIF Viewer
+ARG SOMI_OHIF_VERSION=unknown
 ARG NOVOSCRIPT_REPO=https://registry.gitflic.ru/company/novoscript/package/-/deb
 ARG NOVOSCRIPT_KEY_URL=https://registry.gitflic.ru/company/novoscript/package/-/deb/dists/alse1.8/public-key.asc
 ARG NOVOSCRIPT_KEY_FP=184F7C74E2880143D2871B46D9CD25A7ECC40CC4
@@ -124,7 +121,7 @@ RUN set -eux; \
 # пакета — все пакеты ставятся из репо напрямую, без перепаковки.
 # Контрольная проверка гарантирует, что серверные postgres-пакеты
 # не попали в образ.
-# somi-ohif-viewer: DICOM-вьювер OHIF (~22 МБ deb, ~128 МБ после распаковки),
+# somi-ohif-viewer: DICOM-вьювер OHIF
 # Depends: somi-ui — ставится вместе с ним.
 RUN set -eux; \
     apt-get update; \
@@ -143,7 +140,19 @@ RUN set -eux; \
     # выключаем принудительный проброс на https
     echo "Define SOMI_DISABLE_HTTPS_REDIRECT true" > /etc/apache2/conf.d/somi.d/general-demobox.conf || true; \
     echo "Define SOMI_PRODUCTION true" >> /etc/apache2/conf.d/somi.d/general-demobox.conf || true; \
-    a2ensite somi || true
+    a2ensite somi || true; \
+    # Лог-директивы vhost somi.conf перекрывают глобальный ErrorLog и
+    # указывают на /var/log/apache2 (root:adm 0750) — apache от somi не
+    # сможет их открыть. Перенаправляем в stdout/stderr. Файл somi.conf
+    # появился только что (somi-ui), поэтому sed именно здесь, а не выше.
+    sed -i -e 's#${APACHE_LOG_DIR}/somi_error.log#/dev/stderr#g' \
+           -e 's#${APACHE_LOG_DIR}/somi_access.log#/dev/stdout#g' \
+           -e 's#${APACHE_LOG_DIR}/somi_ssl_error.log#/dev/stderr#g' \
+           -e 's#${APACHE_LOG_DIR}/somi_ssl_access.log#/dev/stdout#g' \
+           -e 's#${APACHE_LOG_DIR}/somi_ssl_request.log#/dev/stdout#g' \
+           /etc/apache2/sites-available/somi.conf; \
+    # меняем порт на котором работают админка СОМИ и прокси API 80->8080
+    sed -i 's#<VirtualHost \*:80>#<VirtualHost *:8080>#g' /etc/apache2/sites-available/somi.conf
 
 # --- Сидирование /var/lib/somi ---------------------------------------
 # В /var/lib/somi лежат conffiles из пакетов (database.xml, logger.cfg,
