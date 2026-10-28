@@ -2,8 +2,8 @@
 
 ## Файлы
 - `Dockerfile` — образ на базе `registry.astralinux.ru/library/astra/ubi18:latest` (Astra Linux SE 1.8, apt); пакеты СОМИ ставятся из репозитория registry.gitflic.ru (alse1.8), версия закреплена через `ARG SOMI_VERSION` (по умолчанию 4.5.0-48); OHIF Viewer — `ARG SOMI_OHIF_VERSION` (3.13.12-1).
-- `supervisord.conf` — supervisord (PID 1): все сервисы СОМИ + apache2.
-- `docker-entrypoint.sh` — сидирование конфигов, установка схемы БД.
+- `s6-rc.d` + `user-bundles.d` — s6-overlay (PID 1): все сервисы СОМИ + apache2.
+- `s6-init.sh` — сидирование конфигов, установка схемы БД.
 - Ключ репозитория качается в Dockerfile по URL `.../dists/alse1.8/public-key.asc` и проверяется по отпечатку `ARG NOVOSCRIPT_KEY_FP` (OOO NovoScript, repository key 2025).
 
 Начиная с somi 4.5.0-48 зависимость пакета на сервер postgresql убрана
@@ -70,15 +70,12 @@ docker run -d --name somi-test \
   registry.astralinux.ru/<org>/somi:TAG
 
 docker logs -f somi-test
-docker exec -it somi-test supervisorctl status
+docker exec -it somi-test /command/s6-svstat /run/service/somid
 ```
 
 ## Проверки перед сборкой в прод
 1. Порты: apache на 8080; основной сервис СОМИ слушает внутренний порт — в vhost apache пропишите proxy_pass на него.
-2. Логи apache: глобальный ErrorLog (apache2.conf) и ErrorLog/TransferLog в vhost somi.conf
-   перенаправлены в /dev/stderr и /dev/stdout (sed по somi.conf в Dockerfile); 000-default и
-   other-vhosts-access-log отключены; /var/log/apache2 отдан пользователю somi как страховка.
-   Если при обновлении СОМИ vhost изменится — проверьте sed-паттерны в Dockerfile.
+2. Логи apache: по прежнему пишутся в файлы, контролируются logrotate@cron
 3. `stopwaitsecs=60` для somid — проверьте время закрытия DICOM-соединений.
 4. UID 10001 (Dockerfile) совпадает с `runAsUser` в манифестах Kubernetes.
 5. Схема БД: в манифестах установите переменную `SOMI_INSTALL_SCHEMA=1` или запускайте schema.install отдельным Job'ом.

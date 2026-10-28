@@ -1,0 +1,3 @@
+#!/bin/sh
+. /etc/apache2/envvars
+exec s6-setuidgid somi /usr/sbin/apache2 -DFOREGROUND >&1

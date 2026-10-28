@@ -81,6 +81,8 @@ services:
       SOMI_INSTALL_SCHEMA: "1"
       # Язык интерфейса (при необходимости):
       LANG: ru_RU.UTF-8
+      LANGUAGE: ru_RU:ru
+      LC_ALL: ru_RU.UTF-8
       TZ: Europe/Moscow
     ports:
       # DICOM C-STORE. На хосте 11104, чтобы не требовать root и не
@@ -98,14 +100,14 @@ services:
       # - ./logs:/var/log/somi
       # Все .sh файлы из init.d папки выполняются автоматически при каждом старте контейнера
       # мы используем это для инициализации демонстрационной среды
-      - ./init.d:/docker-entrypoint-init.d:ro
+      - ./init.d:/somi-init.d:ro
     healthcheck:
-      # Все процессы supervisord должны быть в состоянии RUNNING
-      test: ["CMD-SHELL", "supervisorctl status | grep -q RUNNING && ! supervisorctl status | grep -qv RUNNING"]
+      # Проверяем, что s6-rc успешно поднял бандл 'default' (включающий все сервисы)
+      test: ["CMD-SHELL", "/command/s6-svstat /run/service/apache2 | grep -q '^up'"]
       interval: 15s
       timeout: 5s
       retries: 20
-      start_period: 60s
+      start_period: 30s
     restart: unless-stopped
 
 volumes:

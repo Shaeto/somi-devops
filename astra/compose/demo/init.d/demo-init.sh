@@ -23,3 +23,6 @@
 
 # хранилище для данных
 /usr/bin/somi-cli "/storage add name=default type=standard enabled=yes quota-size=1G"
+
+# чтобы не пугать внешнюю инфраструктуру
+exit 0

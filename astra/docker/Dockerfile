@@ -3,7 +3,7 @@
 # База: registry.astralinux.ru/library/astra/ubi18:latest
 # (Astra Linux Special Edition 1.8, пакетная база Debian -> apt-get)
 #
-# Состав образа: supervisord (PID 1) + пакеты СОМИ (somi, somi-core,
+# Состав образа: s6-overlay (PID 1) + пакеты СОМИ (somi, somi-core,
 # somi-ui, somi-ohif-viewer) + apache2. БД PostgreSQL — внешняя (отдельный StatefulSet).
 # Пакеты СОМИ ставятся из deb-репозитория registry.gitflic.ru (alse1.8).
 #
@@ -18,22 +18,33 @@ FROM registry.astralinux.ru/library/astra/ubi18:latest
 ARG DEBIAN_FRONTEND=noninteractive
 
 # --- Системные зависимости -------------------------------------------
-# supervisor — менеджер процессов (PID 1)
+# s6-overlay — менеджер процессов (PID 1)
 # postgresql-client — psql/pg_isready для установки схемы на внешней БД
 # apache2 — web-уровень (приходит из somi-ui, ставим явно для кеша слоёв)
 # curl + gpg — скачивание и проверка ключа deb-репозитория на этапе сборки
 RUN set -eux; \
     apt-get update; \
     apt-get install -y --no-install-recommends \
-        supervisor \
+        logrotate \
+        cron \
         apache2 \
         postgresql-client \
         curl \
         gnupg \
         ca-certificates \
-        tzdata; \
+        tzdata \
+        xz-utils; \
     apt-get clean; \
     rm -rf /var/lib/apt/lists/*
+
+# --- Установка s6-overlay v3 -----------------------------------------
+ARG S6_OVERLAY_VERSION=3.2.3.2
+RUN set -eux; \
+    curl -fsSL https://github.com/just-containers/s6-overlay/releases/download/v${S6_OVERLAY_VERSION}/s6-overlay-noarch.tar.xz -o /tmp/s6-noarch.tar.xz; \
+    tar -C / -Jxpf /tmp/s6-noarch.tar.xz; \
+    curl -fsSL https://github.com/just-containers/s6-overlay/releases/download/v${S6_OVERLAY_VERSION}/s6-overlay-x86_64.tar.xz -o /tmp/s6-x86_64.tar.xz; \
+    tar -C / -Jxpf /tmp/s6-x86_64.tar.xz; \
+    rm -f /tmp/s6-noarch.tar.xz /tmp/s6-x86_64.tar.xz
 
 # --- Пользователь somi с фиксированным UID ---------------------------
 # Создаём ДО установки somi.deb: preinst пакета видит существующего
@@ -53,19 +64,13 @@ RUN sed -i 's/^export APACHE_RUN_USER=.*/export APACHE_RUN_USER=somi/' /etc/apac
     sed -i 's/^export APACHE_RUN_GROUP=.*/export APACHE_RUN_GROUP=somi/' /etc/apache2/envvars
 # 3) Заглушаем предупреждение о ServerName
 RUN echo "ServerName localhost" >> /etc/apache2/apache2.conf
-# 4) Логи apache — в stdout/stderr, чтобы их собирал Kubernetes.
-# Пакет apache2 создаёт /var/log/apache2 с правами 0750 root:adm (файлы
-# 0640 root:adm) — apache от somi (UID 10001) открыть их не может, и при
-# первом же старте он упадёт с "AH00098: unable to open logs"/"AH00106".
-# Здесь правим только конфиги самого apache2 (пакет уже установлен):
-#   - глобальный ErrorLog -> /dev/stderr;
+# 4) Здесь правим только конфиги самого apache2 (пакет уже установлен):
 #   - a2dissite 000-default: пишет в /var/log/apache2 и, главное, стал бы
 #     vhost-ом по умолчанию для запросов с чужим Host;
 #   - a2disconf other-vhosts-access-log: CustomLog в /var/log/apache2.
 # Лог-директивы vhost somi.conf (файл появляется при установке somi-ui)
 # правятся ПОСЛЕ установки пакетов — см. блок «Пакеты СОМИ из репозитория».
 RUN set -eux; \
-    sed -i 's#^ErrorLog .*#ErrorLog /dev/stderr#' /etc/apache2/apache2.conf; \
     a2dissite 000-default || true; \
     a2disconf other-vhosts-access-log || true; \
     # выключаем режим мандатной/доменной авторизации пользователей
@@ -76,6 +81,10 @@ RUN set -eux; \
     chown -R 10001:10001 /var/log/apache2
 # Каталог pid apache (envvars: APACHE_PID_FILE=/var/run/apache2/...)
 RUN mkdir -p /var/run/apache2 && chown -R 10001:10001 /var/run/apache2
+# Исправляем скрипт postrotate в конфиге logrotate для работы внутри контейнера
+RUN if [ -f /etc/logrotate.d/apache2 ]; then \
+        sed -i 's|invoke-rc.d apache2 reload.*|apache2 -k graceful|g' /etc/logrotate.d/apache2; \
+    fi
 
 # --- deb-репозиторий СОМИ --------------------------------------------
 # Ключ репозитория скачивается на этапе сборки. Обязательная проверка
@@ -141,16 +150,6 @@ RUN set -eux; \
     echo "Define SOMI_DISABLE_HTTPS_REDIRECT true" > /etc/apache2/conf.d/somi.d/general-demobox.conf || true; \
     echo "Define SOMI_PRODUCTION true" >> /etc/apache2/conf.d/somi.d/general-demobox.conf || true; \
     a2ensite somi || true; \
-    # Лог-директивы vhost somi.conf перекрывают глобальный ErrorLog и
-    # указывают на /var/log/apache2 (root:adm 0750) — apache от somi не
-    # сможет их открыть. Перенаправляем в stdout/stderr. Файл somi.conf
-    # появился только что (somi-ui), поэтому sed именно здесь, а не выше.
-    sed -i -e 's#${APACHE_LOG_DIR}/somi_error.log#/dev/stderr#g' \
-           -e 's#${APACHE_LOG_DIR}/somi_access.log#/dev/stdout#g' \
-           -e 's#${APACHE_LOG_DIR}/somi_ssl_error.log#/dev/stderr#g' \
-           -e 's#${APACHE_LOG_DIR}/somi_ssl_access.log#/dev/stdout#g' \
-           -e 's#${APACHE_LOG_DIR}/somi_ssl_request.log#/dev/stdout#g' \
-           /etc/apache2/sites-available/somi.conf; \
     # меняем порт на котором работают админка СОМИ и прокси API 80->8080
     sed -i 's#<VirtualHost \*:80>#<VirtualHost *:8080>#g' /etc/apache2/sites-available/somi.conf
 
@@ -170,21 +169,19 @@ RUN set -eux; \
     mkdir -p /var/somi /var/run/somi /var/log/somi /var/run/somi/session/php; \
     chown -R 10001:10001 /var/somi /var/run/somi /var/log/somi
 
-# --- Конфигурация supervisord и входная точка ------------------------
-COPY supervisord.conf /etc/supervisor/supervisord.conf
-COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
-RUN chmod +x /usr/local/bin/docker-entrypoint.sh
+# --- Копирование конфигурации s6-overlay -----------------------------
+# Все скрипты сервисов и инициализации копируем в /etc/s6-overlay/
+COPY s6-rc.d/ /etc/s6-overlay/s6-rc.d/
+COPY user-bundles.d/ /etc/s6-overlay/user-bundles.d/
+COPY s6-init.sh /etc/s6-overlay/scripts/s6-init.sh
+RUN chmod +x /etc/s6-overlay/scripts/s6-init.sh
+COPY run-somi-init.sh /usr/local/bin/run-somi-init.sh
+RUN chmod +x /usr/local/bin/run-somi-init.sh
 
-USER 10001:10001
 WORKDIR /var/lib/somi
-
-ENV SOMI_ROOT="" \
-    SUPERVISOR_CONFIG=/etc/supervisor/supervisord.conf
-
-# 8080 — apache2 (web-интерфейс, DICOMweb): Service somi-app маппит
-#   80 -> 8080, TLS терминируется на ingress (ГОСТ-TLS до apache не нужен).
-# 104 — DICOM (C-STORE), Service somi-dicom: NodePort 30104 -> 104.
+ENV SOMI_ROOT=""
 EXPOSE 8080 104
 
-ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
-CMD ["supervisord", "-n", "-c", "/etc/supervisor/supervisord.conf"]
+# В s6-overlay точка входа жестко зафиксирована.
+# Нам необходимо передать управление на инициализатор s6.
+ENTRYPOINT ["/init"]

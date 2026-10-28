@@ -1,0 +1,2 @@
+#!/bin/sh
+exec s6-setuidgid somi /usr/sbin/somiipcd -p /run/somi/somiipcd.pid --ipcpath /run/somi/ipcman --log-config /var/lib/somi/conf/logger.cfg
