@@ -1,2 +1,2 @@
 #!/bin/sh
-/etc/s6-overlay/scripts/s6-init.sh
+exec with-contenv /etc/s6-overlay/scripts/s6-init.sh

@@ -1,2 +1,2 @@
 #!/bin/sh
-exec s6-setuidgid somi /usr/local/bin/run-somi-init.sh
+exec with-contenv s6-envuidgid somi s6-applyuidgid /usr/local/bin/run-somi-init.sh

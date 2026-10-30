@@ -25,6 +25,7 @@ ARG DEBIAN_FRONTEND=noninteractive
 RUN set -eux; \
     apt-get update; \
     apt-get install -y --no-install-recommends \
+        locales \
         logrotate \
         cron \
         apache2 \
@@ -36,6 +37,10 @@ RUN set -eux; \
         xz-utils; \
     apt-get clean; \
     rm -rf /var/lib/apt/lists/*
+
+# Настраиваем и генерируем русскую локаль
+RUN sed -i -e 's/# ru_RU.UTF-8 UTF-8/ru_RU.UTF-8 UTF-8/' /etc/locale.gen \
+    && locale-gen
 
 # --- Установка s6-overlay v3 -----------------------------------------
 ARG S6_OVERLAY_VERSION=3.2.3.2

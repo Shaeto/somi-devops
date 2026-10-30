@@ -18,6 +18,8 @@ fi
 mkdir -p /var/somi /var/run/somi /var/run/somi/session/php /var/log/somi /var/run/apache2
 chown -R 10001:10001 /var/somi /var/run/somi /var/log/somi /var/run/apache2
 
+env
+
 # Инициализация схемы БД внешнего PostgreSQL
 if [ "${SOMI_INSTALL_SCHEMA:-0}" = "1" ] && [ -n "${PGHOST:-}" ] && [ -n "${PGUSER:-}" ]; then
     export PGHOST PGPORT="${PGPORT:-5432}"
