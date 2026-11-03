@@ -26,17 +26,26 @@ if ! /usr/bin/somi-cli "/identity/user find name='admin'" ; then
 fi
 
 # группа Administrators уже есть ?
-if ! /usr/bin/somi-cli "/identity/user find name='admin'" ; then
+if ! /usr/bin/somi-cli "/identity/group find name='Administrators'" ; then
   # нет, добавляем группу для демонстрационных администраторов
   /usr/bin/somi-cli "/identity/group add name='Administrators' enabled=yes members=( 'admin' ) roles=('somi.write')"
 fi
 
-# конфигурируем хранилище для данных, если оно отсутствует
-/usr/bin/somi-cli "/storage find name=default" >/dev/null 2>&1 || /usr/bin/somi-cli "/storage add name=default type=standard enabled=yes quota-size=1G"
+# конфигурируем хранилище для данных с лимитом 1Gb, если оно отсутствует
+/usr/bin/somi-cli "/storage find name=default" >/dev/null 2>&1 || \
+  /usr/bin/somi-cli "/storage add name=default type=standard enabled=yes quota-size=1G"
+
+# запускаем локальное TCP DICOM устройство AE=SOMI порт 104
+/usr/bin/somi-cli "/dicom/local find comment='demo-ae'" >/dev/null 2>&1 || \
+  /usr/bin/somi-cli "/dicom/local add enabled=yes address=dicom://*:104/SOMI storage-name=default comment='demo-ae'"
+
+# разрешаем доступ до TCP DICOM AE=SOMI порт 104
+/usr/bin/somi-cli "/dicom/acl find comment=comment='demo-acl'" >/dev/null 2>&1 || \
+  /usr/bin/somi-cli "/dicom/acl add enabled=yes remote-address=dicom://*/* local-address=dicom://*:104/SOMI access-mode=readWrite comment='demo-acl'"
 
 # добавляем сценарий автоматизации - анонимизация входящий DICOM исследований
-/usr/bin/somi-cli "/automation/process find comment='demo-dicom-study-deid'" >/dev/null 2>&1 || \
-  /usr/bin/somi-cli "/automation/process add comment='demo-dicom-study-deid' enabled=yes action=@${SCRIPT_DIR}/simple-demo-gen-name.scn trigger=urn:somi:dicom:storage:object src-address=dicom://*/* local-address=dicom://*:*/*"
+/usr/bin/somi-cli "/automation/process find comment='demo-deid'" >/dev/null 2>&1 || \
+  /usr/bin/somi-cli "/automation/process add comment='demo-deid' enabled=yes action=@${SCRIPT_DIR}/simple-demo-gen-name.scn trigger=urn:somi:dicom:storage:object src-address=dicom://*/* local-address=dicom://*:*/*"
 
 # чтобы не пугать внешнюю инфраструктуру
 exit 0

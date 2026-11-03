@@ -17,6 +17,7 @@ FROM registry.astralinux.ru/library/astra/ubi18:latest
 
 ARG DEBIAN_FRONTEND=noninteractive
 
+
 # --- Системные зависимости -------------------------------------------
 # s6-overlay — менеджер процессов (PID 1)
 # postgresql-client — psql/pg_isready для установки схемы на внешней БД
@@ -129,6 +130,9 @@ RUN set -eux; \
     rm -f /tmp/novoscript.asc; \
     echo "deb [signed-by=/etc/apt/keyrings/novoscript.gpg] ${NOVOSCRIPT_REPO} alse1.8 main" \
         > /etc/apt/sources.list.d/novoscript.list
+
+# исключаем файлы локализации СОМИ из фильтров dpkg
+RUN echo "path-include /usr/share/locale/*/LC_MESSAGES/somi.mo" > /etc/dpkg/dpkg.cfg.d/docker-include-somi
 
 # --- Пакеты СОМИ из репозитория --------------------------------------
 # Начиная с 4.5.0-48 зависимость somi на сервер postgresql убрана из
