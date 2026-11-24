@@ -27,9 +27,6 @@ tokens:
 
 workflows:
   build-and-push-somi:
-    settings:
-      # Образ ~1 ГБ после установки пакетов; время кубика с запасом
-      max_cube_duration: 60m
     inputs:
       SOMI_VERSION:
         type: string
@@ -49,7 +46,7 @@ workflows:
     tasks:
       - name: build-push-somi
         env:
-          REGISTRY: cr.yandex
+          REGISTRY: registry.yandexcloud.net
           REGISTRY_PATH: cn1h0hnldug1ekgf4qtc
           IMAGE_NAME: somi
           SOMI_VERSION: ${{ inputs.SOMI_VERSION }}
