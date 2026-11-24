@@ -34,8 +34,6 @@ services:
     volumes:
       - caddy-data:/data    # сертификаты и ключи (LE / internal CA)
       - caddy-config:/config
-    depends_on:
-      - somi
 
   # ---------------- PostgreSQL ----------------------------------------
   postgres:
@@ -59,56 +57,20 @@ services:
     # Порт наружу не открываем: psql к демо-БД — только изнутри сети
     # (docker compose exec postgres psql -U somi -d somi)
 
-  # ---------------- СОМИ -----------------------------------------------
-  somi:
-    ## контекст сборки — каталог с Dockerfile
-    #build: .
-    ## Либо готовый образ из реестра вместо сборки:
-    # image: registry.gitflic.ru/company/novoscript/somi:latest
-    image: somi:latest
-    depends_on:
-      postgres:
-        condition: service_healthy
-    environment:
-      # БД: имя сервиса compose = хост. Имена PGHOST/PGUSER/PGPASSWORD —
-      # стандартные для libpq и совпадают с K8s-развёртыванием
-      PGHOST: postgres
-      PGPORT: "5432"
-      PGUSER: somi
-      PGPASSWORD: somi_demo
-      PGDATABASE: somi
-      # Установка или обновление схемы при старте (schema.install)
-      SOMI_INSTALL_SCHEMA: "1"
-      # Язык интерфейса (при необходимости):
-      LANG: ru_RU.UTF-8
-      LANGUAGE: ru_RU:ru
-      LC_ALL: ru_RU.UTF-8
-      TZ: Europe/Moscow
-    ports:
-      # DICOM C-STORE. На хосте 11104, чтобы не требовать root и не
-      # конфликтовать с существующими службами
-      - "11104:104"
-    volumes:
-      # Хранилища СОМИ — процессы создают внутреннюю структуру сами,
-      # монтируется целиком, вложенные каталоги заранее не создаём
-      - somi-data:/var/somi
-      # Конфиги/PKI — при пустом томе entrypoint восстановит заводские
-      # конфиги из /opt/somi-var-lib-defaults
-      - somi-conf:/var/lib/somi
-      # Логи можно смотреть в контейнере: docker compose exec somi ls /var/log/somi
-      # либо раскомментируйте bind-том:
-      # - ./logs:/var/log/somi
-      # Все .sh файлы из init.d папки выполняются автоматически при каждом старте контейнера
-      # мы используем это для инициализации демонстрационной среды
-      - ./init.d:/somi-init.d:ro
-    healthcheck:
-      # Проверяем, что s6-rc успешно поднял бандл 'default' (включающий все сервисы)
-      test: ["CMD-SHELL", "/command/s6-svstat /run/service/apache2 | grep -q '^up'"]
-      interval: 15s
-      timeout: 5s
-      retries: 20
-      start_period: 30s
-    restart: unless-stopped
+  # ---------------- СОМИ (см somi.yaml)--------------------------------
+  somi-prod:
+    extends:
+      file: somi_common.yaml
+      service: somi
+    image: registry.yandexcloud.net/cn1h0hnldug1ekgf4qtc/somi:latest
+    profiles: ["prod"]
+
+  somi-dev:
+    extends:
+      file: somi_common.yaml
+      service: somi
+    build: ../../docker
+    profiles: ["dev"]
 
 volumes:
   pg-data:

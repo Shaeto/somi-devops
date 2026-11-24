@@ -95,15 +95,15 @@ RUN if [ -f /etc/logrotate.d/apache2 ]; then \
 # Если ключ в репозитории сменят — сборка упадёт, и это правильно.
 
 # данные о версии СОМИ, будет использовано для установки пакетов и свойств контейнера
-ARG SOMI_VERSION=unknown
-ARG SOMI_GIT_COMMIT=unknown
+ARG SOMI_VERSION=4.5.0-53
+ARG SOMI_GIT_COMMIT=8a2d8c2867a89cfd95c60454cc3501277f18c89e
 
 # Записываем их в стандартизированные лейблы (OCI Image Spec)
 LABEL org.opencontainers.image.version=$SOMI_VERSION
 LABEL org.opencontainers.image.revision=$SOMI_GIT_COMMIT
 
 # OHIF Viewer
-ARG SOMI_OHIF_VERSION=unknown
+ARG SOMI_OHIF_VERSION=3.13.15-1
 ARG SOMI_REPO="https://registry.yandexcloud.net/debian/cn1opanr3c57rsgectr8"
 ARG SOMI_KEY_URL="https://sourcecraft.dev/api/file/novoscript/novoscript/keys/novoscript_deb_2026_yandex_cloud_registry_pub.asc?rev=master"
 ARG SOMI_KEY_FP=B8283592AF92690775F857474783A6B2C221038C
