@@ -95,8 +95,8 @@ RUN if [ -f /etc/logrotate.d/apache2 ]; then \
 # Если ключ в репозитории сменят — сборка упадёт, и это правильно.
 
 # данные о версии СОМИ, будет использовано для установки пакетов и свойств контейнера
-ARG SOMI_VERSION=4.5.0-53
-ARG SOMI_GIT_COMMIT=8a2d8c2867a89cfd95c60454cc3501277f18c89e
+ARG SOMI_VERSION=4.5.0-54
+ARG SOMI_GIT_COMMIT=fd15d2a8cab71fb1fe80e375925b6104609764a8
 
 # Записываем их в стандартизированные лейблы (OCI Image Spec)
 LABEL org.opencontainers.image.version=$SOMI_VERSION

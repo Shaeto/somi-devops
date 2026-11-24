@@ -1,4 +1,4 @@
-.PHONY: all somi push scout
+.PHONY: all somi push scout clean
 
 all: somi
 
@@ -18,6 +18,7 @@ somi:
 	    --pull \
 	    -t $(IMAGE_NAME):$(IMAGE_VERSION) \
 	    -t $(IMAGE_NAME):latest .
+	docker image prune -f
 
 push:
 	echo "Старт выгрузки контейнера СОМИ $(IMAGE_NAME):latest в $(REGISTRY)/$(REGISTRY_PATH)/$(IMAGE_NAME):$(IMAGE_VERSION)"
@@ -30,3 +31,7 @@ scout:
 	docker run --rm \
 	    -v /var/run/docker.sock:/var/run/docker.sock \
 	    docker/scout-cli quickview $(IMAGE_NAME):latest
+
+clean:
+	docker image prune -f
+	docker builder prune -f --filter "until=24h"
