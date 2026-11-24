@@ -1,7 +1,7 @@
 #!/usr/bin/bash
 
 # title		: astra1.8_somi_initial_setup.sh
-# description	: setup SOMI environment for [astra linux 1.8]/novoscript/[router 4.X]
+# description	: setup SOMI environment for [astra linux 1.8/somi 4.5.X]
 # args          :
 # author       	: Evgeny Sabelskiy
 # email         : evgeny.sabelskiy@yandex.ru 
@@ -11,9 +11,10 @@ if [ $(/usr/bin/id -un) != "root" ] ; then
     exit 255
 fi
 
-REGISTRY_HOST="registry.gitflic.ru"
-NOVOSCRIPT_REPO_KEY_URL="https://gitflic.ru/project/novoscript/somi-devops/blob/raw?file=astra%2Fkeys%2Fnovoscript.asc"
-NOVOSCRIPT_CODE_KEY_URL="https://gitflic.ru/project/novoscript/somi-devops/blob/raw?file=astra%2Fkeys%2F5321144613_pub.asc"
+REGISTRY_HOST="registry.yandexcloud.net"
+REGISTRY_URL="https://registry.yandexcloud.net/debian/cn1opanr3c57rsgectr8"
+SOMI_REPO_KEY_URL="https://sourcecraft.dev/api/file/novoscript/novoscript/keys/novoscript_deb_2026_yandex_cloud_registry_pub.asc?rev=master"
+SOMI_CODE_KEY_URL="https://sourcecraft.dev/api/file/novoscript/somi-devops/astra/keys/5321144613_pub.asc?rev=master"
 
 # change this to set initial password for router/admin user
 SET_ROUTER_ADMIN_PASSWORD="somi-admin"
@@ -55,25 +56,25 @@ log_message "Install database"
 log_message "begin"
 log_message "output logs to $BUILD_LOG_FILE"
 
-if [ ! -s "/etc/apt/keyrings/novoscript.asc" ] ; then
-  log_message "import GPG key for the novoscript production repository"
-  curl https://${REGISTRY_HOST}/company/novoscript/package/-/deb/dists/alse1.8/public-key.asc -o /etc/apt/keyrings/novoscript.asc || cmd_failed
+if [ ! -s "/etc/apt/keyrings/somi.asc" ] ; then
+  log_message "import GPG key for the SOMI production repository"
+  curl -L "${SOMI_REPO_KEY_URL}" -o /etc/apt/keyrings/somi.asc || cmd_failed
 fi
 
-if [ ! -s "/etc/apt/preferences.d/novoscript" ] ; then
-  echo "Rising novoscript repo priority..."
+if [ ! -s "/etc/apt/preferences.d/somi.pref" ] ; then
+  echo "Rising SOMI repo priority..."
   mkdir -p /etc/apt/preferences.d
-  cat << EOF | tee /etc/apt/preferences.d/novoscript || cmd_failed
+  cat << EOF | tee /etc/apt/preferences.d/somi.pref || cmd_failed
 Package: *
 Pin: origin ${REGISTRY_HOST}
 Pin-Priority: 1000
 EOF
 fi
 
-if [ ! -s "/etc/apt/sources.list.d/novoscript.list" ] ; then
-  log_message "create APT config for novoscript production repository"
-  cat <<EOF > "/etc/apt/sources.list.d/novoscript.list" || cmd_failed
-  echo "deb [signed-by=/etc/apt/keyrings/novoscript.asc] https://${REGISTRY_HOST}/company/novoscript/package/-/deb alse1.8 main" | tee /etc/apt/sources.list.d/novoscript.list
+if [ ! -s "/etc/apt/sources.list.d/somi.list" ] ; then
+  log_message "create APT config for SOMI production repository"
+  cat <<EOF > "/etc/apt/sources.list.d/somi.list" || cmd_failed
+  echo "deb [signed-by=/etc/apt/keyrings/somi.asc] ${REGISTRY_URL} alse1.8 main" | tee /etc/apt/sources.list.d/somi.list
 EOF
   /usr/bin/apt-get update || cmd_failed
 fi
@@ -105,7 +106,7 @@ mkdir -p /var/lib/somi || cmd_failed
 
 if [ ! -s "/etc/digsig/keys/5321144613_pub.gpg" ] ; then
   log_message "install vendor code public key"
-  /usr/bin/curl -fsSL $NOVOSCRIPT_CODE_KEY_URL | sudo /usr/bin/gpg --dearmor -o /etc/digsig/keys/5321144613_pub.gpg || cmd_failed
+  /usr/bin/curl -fsSL $SOMI_CODE_KEY_URL | sudo /usr/bin/gpg --dearmor -o /etc/digsig/keys/5321144613_pub.gpg || cmd_failed
 
   /usr/sbin/update-initramfs -u -k all || cmd_failed
 fi
@@ -116,9 +117,10 @@ log_message "install product"
 log_message "tune apache2 configs"
 /usr/bin/systemctl stop apache2
 
+# после перевода UI на отдельный сервер это не требуется но следует убедиться что пользователь и группа - www-data
 # change default user
-/usr/bin/sed -i "s/APACHE_RUN_USER=www-data/APACHE_RUN_USER=somi/" /etc/apache2/envvars || cmd_failed
-/usr/bin/sed -i "s/APACHE_RUN_GROUP=www-data/APACHE_RUN_GROUP=somi/" /etc/apache2/envvars || cmd_failed
+# /usr/bin/sed -i "s/APACHE_RUN_USER=www-data/APACHE_RUN_USER=somi/" /etc/apache2/envvars || cmd_failed
+# /usr/bin/sed -i "s/APACHE_RUN_GROUP=www-data/APACHE_RUN_GROUP=somi/" /etc/apache2/envvars || cmd_failed
 
 # enable custom authentication (TODO: use conf.d to override this option)
 /usr/bin/sed -i "s/^[[:blank:]\#]*AstraMode.*on.*$/AstraMode off/" /etc/apache2/apache2.conf || cmd_failed
@@ -134,8 +136,6 @@ log_message "configure timesyncd"
 /usr/bin/systemctl enable systemd-timesyncd || cmd_failed
 /usr/bin/systemctl start systemd-timesyncd || cmd_failed
 
-# /usr/bin/somi_restore_user admin somi-admin || cmd_failed
-
 log_message "initialising database"
 /usr/bin/systemctl stop postgresql.service || cmd_failed
 # /usr/bin/postgresql-setup --initdb --unit postgresql || :
@@ -146,14 +146,10 @@ log_message "initialising database"
 # su - postgres -c "/usr/bin/psql template1 -c 'CREATE USER somi WITH CREATEDB'" || :
 # su - postgres -c "/usr/bin/psql template1 -c 'CREATE DATABASE somi owner somi ENCODING UTF8'" || :
 
-/usr/share/somi/database/schema.install >> /var/log/somi/schema.install.log 2>&1 || cmd_failed
+sudo -u postgres /usr/bin/psql template1 --variable=DATABASE=${PGDATABASE} -f /usr/share/somi/database/pgsql/0.01/000_init_pgsql.sql || true
+sudo -u somi /usr/share/somi/database/schema.install -d "${PGDATABASE}" >> /var/log/somi/schema.install.log 2>&1 || cmd_failed
 
 log_message "init router configs"
-/usr/bin/echo "00000001" > /var/lib/somi/serial || cmd_failed
-/usr/bin/chown somi:somi /var/lib/somi/serial || cmd_failed
-/usr/bin/echo "name=demo box" > /var/lib/somi/registration || cmd_failed
-/usr/bin/chown somi:somi /var/lib/somi/registration || cmd_failed
-
 if [ ! -s /etc/ssl/private/localhost.key ] ; then
   log_message "generate default self-signed TLS certificate"
   /usr/bin/openssl req -new -x509 -nodes -days 365 -newkey rsa:4096 -keyout /etc/ssl/private/localhost.key -out /etc/ssl/certs/localhost.crt
@@ -174,8 +170,13 @@ log_message "restarting apache"
 /usr/bin/systemctl restart somiauditd.service
 /usr/bin/systemctl restart somiadmind.service
 /usr/bin/systemctl restart somistatd.service
+/usr/bin/systemctl restart somiui.service
 
 log_message "end"
+
+# version	: 0.2
+# date		: 24-11-2026
+# changes	: смена расположения репозитория, адаптация под новую конфигурацию apache
 
 # version	: 0.1
 # date		: 20-09-2026
