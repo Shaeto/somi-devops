@@ -49,9 +49,8 @@ workflows:
     tasks:
       - name: build-push-somi
         env:
-          REGISTRY: pkg.sourcecraft.tech
-          # cr/<слаг_организации>/<ID_реестра>
-          REGISTRY_PATH: cr/novoscript/cn1h0hnldug1ekgf4qtc
+          REGISTRY: cr.yandex
+          REGISTRY_PATH: cn1h0hnldug1ekgf4qtc
           IMAGE_NAME: somi
           SOMI_VERSION: ${{ inputs.SOMI_VERSION }}
           SOMI_GIT_COMMIT: ${{ inputs.SOMI_GIT_COMMIT }}
