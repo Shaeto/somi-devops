@@ -78,7 +78,7 @@ workflows:
             script:
               - cd docker
               - |
-                docker run --rm --entrypoint /bin/sh somi:latest -c '
+                docker run --rm --entrypoint /bin/sh somi:ci -c '
                   echo "=== Установленные пакеты СОМИ и apache2 ===";
                   dpkg -l | grep -E "^ii\s+(somi|somi-core|somi-ui|somi-ohif-viewer|apache2)" || {
                     echo "FATAL: пакеты СОМИ не установлены"; exit 1; }
