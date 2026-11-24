@@ -70,6 +70,7 @@ services:
       file: somi_common.yaml
       service: somi
     build: ../../docker
+    image: somi:ci
     profiles: ["dev"]
 
 volumes:
