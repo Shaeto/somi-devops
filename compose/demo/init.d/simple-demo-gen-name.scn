@@ -1,0 +1,148 @@
+## демонстрационная реализация скрипта анонимизации DICOM исследования
+## список де-идентифицируемых полей:
+## PatientID StudyID AccessionNumber PatientName StationName
+## InstitutionName ReferringPhysicianName StudyDate StudyTime
+## InstanceCreationDate InstanceCreationTime AcquisitionDate
+## AcquisitionTime ContentDate ContentTime SeriesDate SeriesTime
+## PatientAge PatientWeight PatientBirthDate PatientBirthTime
+## PerformedProcedureStepStartDate PerformedProcedureStepStartTime PerformedProcedureStepID
+## ReferencedImageSequence[*].ReferencedSOPInstanceUID
+##
+## 2026 Evgeny Sabelskiy
+
+# удаляем все элементы из приватных групп
+R DICOM["(0000-o-FFFF,0000-FFFF)"]
+
+# создаём префикс для все кэшированных значений, сохраняем в контексте как документ-строка
+C CONTEXT["_KV_PREF"] = "ANONYMIZED_" + DICOM["StudyInstanceUID"] + "_"
+
+# указываем что набор данных использует UTF-8
+S DICOM["(0008,0005)"] = "ISO_IR 192"
+
+## замещение уникальных идентификаторов
+
+# формируем и кэшируем, если нужно, новый уникальный идентификатор исследования
+S DICOM["StudyInstanceUID"] = KEYVALUE[ CONTEXT["_KV_PREF"] + "STUID", DICOM_NEWUID(), 3600 ]
+# новый идентификатор серии, если нужно
+M DICOM["SeriesInstanceUID"] = KEYVALUE[ CONTEXT["_KV_PREF"] + DICOM["SeriesInstanceUID"], DICOM_NEWUID(), 3600 ]
+# новый идентификатор набора файлов, если нужно
+M DICOM["StorageMediaFileSetUID"] = KEYVALUE[ CONTEXT["_KV_PREF"] + DICOM["StorageMediaFileSetUID"], DICOM_NEWUID(), 3600 ]
+# новый идентификатор системы координат, если нужно
+M DICOM["FrameOfReferenceUID"] = KEYVALUE[ CONTEXT["_KV_PREF"] + DICOM["FrameOfReferenceUID"], DICOM_NEWUID(), 3600 ]
+# новый идентификатор экземпляра документа
+M DICOM["SOPInstanceUID"] = KEYVALUE[ CONTEXT["_KV_PREF"] + DICOM["SOPInstanceUID"], DICOM_NEWUID(), 3600 ]
+# проводим замещение идентификаторов в ReferencedImageSequence
+M DICOM["ReferencedImageSequence[*].ReferencedSOPInstanceUID"] = KEYVALUE[ CONTEXT["_KV_PREF"] + DICOM[".ReferencedSOPInstanceUID"], DICOM_NEWUID(), 3600 ]
+
+## замещение данных пациента
+
+# формируем новый идентификатор пациента
+S DICOM["PatientID"] = KEYVALUE[ CONTEXT["_KV_PREF"] + "PID", "НМК-" + PAD_LEFT(SEQUENCE["ANON_PATID"], 6, "0"), 3600 ]
+
+# формируем новый идентификатор исследования
+S DICOM["StudyID"] = KEYVALUE[ CONTEXT["_KV_PREF"] + "SID", "И-" + PAD_LEFT(SEQUENCE["ANON_STUDY_ID"], 6, "0"), 3600 ]
+
+# формируем новый номер назначения
+S DICOM["AccessionNumber"] = KEYVALUE[ CONTEXT["_KV_PREF"] + "ACCNUM", "НАЗН-" + PAD_LEFT(SEQUENCE["ANON_ACCNUM"], 6, "0"), 3600 ]
+
+# формируем новое имя для пациента
+# если оно уже было создано то берем из кэша а если нет то формируем lua скриптом (запускается однократно на исследование)
+S DICOM["PatientName"] = KEYVALUE[ CONTEXT["_KV_PREF"] + "PN",
+ ${
+-- База данных имён, фамилий и отчеств
+local data = {
+    male = {
+        first_names = { "Александр", "Дмитрий", "Сергей", "Андрей", "Алексей", "Максим", "Иван", "Евгений", "Михаил", "Артем" },
+        last_names = { "Иванов", "Смирнов", "Кузнецов", "Попов", "Васильев", "Петров", "Соколов", "Михайлов", "Новиков", "Фёдоров" },
+        middle_names = { "Александрович", "Дмитриевич", "Сергеевич", "Андреевич", "Алексеевич", "Максимович", "Иванович", "Евгеньевич", "Михайлович", "Артемович" }
+    },
+    female = {
+        first_names = { "Елена", "Ольга", "Наталья", "Екатерина", "Анна", "Мария", "Татьяна", "Анастасия", "Светлана", "Юлия" },
+        last_names = { "Иванова", "Смирнова", "Кузнецова", "Попова", "Васильева", "Петрова", "Соколова", "Михайлова", "Новикова", "Фёдорова" },
+        middle_names = { "Александровна", "Дмитриевна", "Сергеевна", "Андреевна", "Алексеевна", "Максимовна", "Ивановна", "Евгеньевна", "Михайловна", "Артемовна" }
+    }
+}
+
+-- Инициализация генератора случайных чисел
+math.randomseed(os.time())
+
+-- Функция генерации ФИО
+-- Парамeтр gender: "male", "female" или nil (тогда пол выберется случайно)
+local function generate_fio(gender)
+    -- Если пол не указан, выбираем случайно
+    if not gender or (gender ~= "male" and gender ~= "female") then
+        gender = math.random(1, 2) == 1 and "male" or "female"
+    end
+
+    local pool = data[gender]
+
+    local first = pool.first_names[math.random(#pool.first_names)]
+    local last = pool.last_names[math.random(#pool.last_names)]
+    local middle = pool.middle_names[math.random(#pool.middle_names)]
+
+    -- Формат DICOM PN: Фамилия^Имя^Отчество
+    return string.format("%s^%s^%s", last, first, middle)
+end
+
+-- берём ссылку на документ контекста исполнения lua, без права его изменения
+local dicom = SOMI.Context.get("dicom")
+
+-- определяем пол пациента
+local gender = dicom:get("PatientSex")
+if gender ~= nil then
+    if gender == "F" then
+        gender = "female"
+    elseif gender == "M" then
+        gender = "male"
+    else
+        gender = nil
+    end
+end
+
+-- возвращаем результат
+return (generate_fio())
+-- конец LUA скрипта
+}
+
+# если укажем время жизни сгенерированного значения то оно автоматически попадет в кэш
+# для теста считаем что за час исследование гарантированно придёт полностью
+ , 3600
+# окончание работы с PatientName
+]
+
+# анонимизируем прочие поля если они есть
+R DICOM["PatientAge"]
+R DICOM["PatientWeight"]
+R DICOM["PatientAddress"]
+R DICOM["OtherPatientNames"]
+
+M DICOM["StationName"] = "СОМИ Станция"
+M DICOM["InstitutionName"] = "Больница номер 17"
+
+M DICOM["ReferringPhysicianName"] = "Канашников^Тимур^Тимурович"
+
+# дату и время ставим везде одинаковые и совпадающие со временем поступления документа
+C CONTEXT["_DATE"] = DICOM_DATE(KEYVALUE[ CONTEXT["_KV_PREF"] + "TIMESTAMP", DICOM_DATETIME(), 3600])
+C CONTEXT["_TIME"] = DICOM_TIME(KEYVALUE[ CONTEXT["_KV_PREF"] + "TIMESTAMP"])
+
+M DICOM["StudyDate"] = CONTEXT["_DATE"]
+M DICOM["StudyTime"] = CONTEXT["_TIME"]
+
+M DICOM["InstanceCreationDate"] = CONTEXT["_DATE"]
+M DICOM["InstanceCreationTime"] = CONTEXT["_TIME"]
+
+M DICOM["AcquisitionDate"] = CONTEXT["_DATE"]
+M DICOM["AcquisitionTime"] = CONTEXT["_TIME"]
+
+M DICOM["ContentDate"] = CONTEXT["_DATE"]
+M DICOM["ContentTime"] = CONTEXT["_TIME"]
+
+M DICOM["SeriesDate"] = CONTEXT["_DATE"]
+M DICOM["SeriesTime"] = CONTEXT["_TIME"]
+
+M DICOM["PatientBirthDate"] = CONTEXT["_DATE"]
+M DICOM["PatientBirthTime"] = CONTEXT["_TIME"]
+
+M DICOM["PerformedProcedureStepStartDate"] = CONTEXT["_DATE"]
+M DICOM["PerformedProcedureStepStartTime"] = CONTEXT["_TIME"]
+M DICOM["PerformedProcedureStepID"] = "X"

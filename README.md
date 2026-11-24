@@ -3,15 +3,13 @@
 Скрипты, конфигурации и прочее нужное для установки, настройки СОМИ на выделенных серверах а также
 конфигурации для автоматизации развертывания контейнеризированной версии СОМИ
 
-## Сборка контейнера
-
-### Astra Linux 1.8
+## Сборка Docker контейнера
 
 ```sh
 apt install -y make git docker.io
 git clone https://gitflic.ru/project/novoscript/somi-devops.git
 cd somi-devops
-make docker-somi-alse18
+make somi-docker
 ```
 
 ## Установка на выделенном сервере

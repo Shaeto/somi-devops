@@ -1,2 +1,2 @@
 somi-docker:
-	cd astra/docker && make
+	cd docker && make
