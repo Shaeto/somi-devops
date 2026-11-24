@@ -23,7 +23,8 @@
 | `/usr/share/perl5/SOMI/` | perl-библиотеки СОМИ (из somi-core) | из образа |
 | `/var/somi/` | хранилища СОМИ + внутренняя структура, которую создают процессы | PVC somi-data |
 | `/var/lib/somi/` | conf, pki, access, tables, scripts, stash, documents, deid | PVC somi-conf |
-| `/run/somi/` | pid-файлы, ipcman, webapi.sock, wampws.sock, session/php | emptyDir |
+| `/run/somi/` | pid-файлы, ipcman | emptyDir |
+| `/run/somi-sock/` | webapi.sock, wampws.sock, somiui.sock
 | `/var/log/somi/` | файлы логов (пишет logger.cfg) | emptyDir (или PVC) |
 
 ## Сидирование /var/lib/somi
@@ -38,7 +39,7 @@ PVC восстанавливает конфиги оттуда (только е�
 TLS терминируется на ingress — ГОСТ-TLS до apache не нужен:
 - Браузер -> HTTPS 443 (Ingress, сертификат cert-manager)
 - Ingress -> Service somi-app:80 -> apache в контейнере :8080
-- apache -> unix-сокеты somid (webapi.sock, wampws.sock) — наружу не выставляются
+- apache -> unix-сокеты somid (webapi.sock, wampws.sock, somiui.sock) — наружу не выставляются
 - mod_ssl в контейнере выключен (a2dismod ssl): vhost somi.conf с блоком 443
   обёрнут в IfModule mod_ssl.c и игнорируется
 - DICOM: Service somi-dicom (NodePort 30104 -> 104)

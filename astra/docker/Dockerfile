@@ -62,15 +62,11 @@ RUN set -eux; \
         -d /var/somi -s /sbin/nologin somi
 
 # --- Настройка apache2 под работу в контейнере -----------------------
-# 1) Порт 80 -> 8080 (>1024, работа без root)
+# Порт 80 -> 8080 (>1024, работа без root)
 RUN sed -i 's/^Listen 80$/Listen 8080/' /etc/apache2/ports.conf
-# 2) Пользователь/группа apache: somi (UID 10001). Правим envvars,
-#    так как он задаёт эти переменные при source.
-RUN sed -i 's/^export APACHE_RUN_USER=.*/export APACHE_RUN_USER=somi/' /etc/apache2/envvars && \
-    sed -i 's/^export APACHE_RUN_GROUP=.*/export APACHE_RUN_GROUP=somi/' /etc/apache2/envvars
-# 3) Заглушаем предупреждение о ServerName
+# Заглушаем предупреждение о ServerName
 RUN echo "ServerName localhost" >> /etc/apache2/apache2.conf
-# 4) Здесь правим только конфиги самого apache2 (пакет уже установлен):
+# Здесь правим только конфиги самого apache2 (пакет уже установлен):
 #   - a2dissite 000-default: пишет в /var/log/apache2 и, главное, стал бы
 #     vhost-ом по умолчанию для запросов с чужим Host;
 #   - a2disconf other-vhosts-access-log: CustomLog в /var/log/apache2.
@@ -95,7 +91,7 @@ RUN if [ -f /etc/logrotate.d/apache2 ]; then \
 # --- deb-репозиторий СОМИ --------------------------------------------
 # Ключ репозитория скачивается на этапе сборки. Обязательная проверка
 # отпечатка (TOFU-защита): ключ RSA "OOO NovoScript (repository key 2025)"
-# <info@novoscript.ru>, отпечаток зафиксирован в ARG NOVOSCRIPT_KEY_FP.
+# <info@novoscript.ru>, отпечаток зафиксирован в ARG SOMI_KEY_FP.
 # Если ключ в репозитории сменят — сборка упадёт, и это правильно.
 
 # данные о версии СОМИ, будет использовано для установки пакетов и свойств контейнера
@@ -108,28 +104,28 @@ LABEL org.opencontainers.image.revision=$SOMI_GIT_COMMIT
 
 # OHIF Viewer
 ARG SOMI_OHIF_VERSION=unknown
-ARG NOVOSCRIPT_REPO=https://registry.gitflic.ru/company/novoscript/package/-/deb
-ARG NOVOSCRIPT_KEY_URL=https://registry.gitflic.ru/company/novoscript/package/-/deb/dists/alse1.8/public-key.asc
-ARG NOVOSCRIPT_KEY_FP=184F7C74E2880143D2871B46D9CD25A7ECC40CC4
+ARG SOMI_REPO="https://registry.yandexcloud.net/debian/cn1opanr3c57rsgectr8"
+ARG SOMI_KEY_URL="https://sourcecraft.dev/api/file/novoscript/novoscript/keys/novoscript_deb_2026_yandex_cloud_registry_pub.asc?rev=master"
+ARG SOMI_KEY_FP=B8283592AF92690775F857474783A6B2C221038C
 
 RUN set -eux; \
     mkdir -p /etc/apt/keyrings; \
-    curl -fsSL "${NOVOSCRIPT_KEY_URL}" -o /tmp/novoscript.asc; \
+    curl -fsSL "${SOMI_KEY_URL}" -o /tmp/somi.asc; \
     # проверяем отпечаток ключа: awk берёт поле fpr (10-е) из вывода
     # gpg --show-keys --with-colons (строка вида fpr:::::::::<FP>:)
-    KEY_FP="$(gpg --show-keys --with-colons /tmp/novoscript.asc | \
+    KEY_FP="$(gpg --show-keys --with-colons /tmp/somi.asc | \
         awk -F: '/^fpr:/ {print $10; exit}')"; \
-    if [ "${KEY_FP}" != "${NOVOSCRIPT_KEY_FP}" ]; then \
+    if [ "${KEY_FP}" != "${SOMI_KEY_FP}" ]; then \
         echo "FATAL: отпечаток ключа репозитория не совпадает с ожидаемым" >&2; \
-        echo "  ожидался: ${NOVOSCRIPT_KEY_FP}" >&2; \
+        echo "  ожидался: ${SOMI_KEY_FP}" >&2; \
         echo "  получен:  ${KEY_FP}" >&2; \
         exit 1; \
     fi; \
-    gpg --dearmor -o /etc/apt/keyrings/novoscript.gpg /tmp/novoscript.asc; \
-    chmod 0644 /etc/apt/keyrings/novoscript.gpg; \
-    rm -f /tmp/novoscript.asc; \
-    echo "deb [signed-by=/etc/apt/keyrings/novoscript.gpg] ${NOVOSCRIPT_REPO} alse1.8 main" \
-        > /etc/apt/sources.list.d/novoscript.list
+    gpg --dearmor -o /etc/apt/keyrings/somi.gpg /tmp/somi.asc; \
+    chmod 0644 /etc/apt/keyrings/somi.gpg; \
+    rm -f /tmp/somi.asc; \
+    echo "deb [signed-by=/etc/apt/keyrings/somi.gpg] ${SOMI_REPO} alse1.8 main" \
+        > /etc/apt/sources.list.d/somi.list
 
 # исключаем файлы локализации СОМИ из фильтров dpkg
 RUN echo "path-include /usr/share/locale/*/LC_MESSAGES/somi.mo" > /etc/dpkg/dpkg.cfg.d/docker-include-somi

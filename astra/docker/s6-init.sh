@@ -15,9 +15,9 @@ if [ -d /opt/somi-var-lib-defaults ] && [ ! -f /var/lib/somi/conf/database.xml ]
 fi
 
 # Runtime-каталоги
-mkdir -p /var/somi /var/run/somi /var/run/somi/session/php /var/log/somi /var/run/apache2
+mkdir -p /var/somi /var/run/somi /var/run/somi-sock /var/log/somi /var/run/apache2
 chown -R 10001:10001 /var/somi /var/run/somi /var/log/somi /var/run/apache2
-
+chown -R somi:www-data /var/run/somi-sock
 env
 
 # Инициализация схемы БД внешнего PostgreSQL

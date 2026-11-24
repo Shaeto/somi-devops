@@ -1,0 +1,2 @@
+#!/bin/sh
+exec s6-setuidgid somi /usr/bin/hypnotoad -f /usr/share/somi/web/app/somiui.pl

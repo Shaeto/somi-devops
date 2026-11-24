@@ -18,7 +18,7 @@ on:
   push:
     - workflows: build-and-push-somi
       filter:
-        tags: []   # пустой список — триггер никогда не сработает (документировано)
+        tags: []
 
 tokens:
   SERVICE_CONNECTION:
@@ -31,11 +31,21 @@ workflows:
       # Образ ~1 ГБ после установки пакетов; время кубика с запасом
       max_cube_duration: 60m
     inputs:
-      IMAGE_TAG:
+      SOMI_VERSION:
         type: string
         required: false
         default: ""
-        description: "Тег образа (например 4.5.0-48); пусто — из git-тега или SHA"
+        description: "Версия СОМИ (например 4.5.0-48); пусто — автоматически"
+      SOMI_GIT_COMMIT:
+        type: string
+        required: false
+        default: ""
+        description: "Git комит сборки СОМИ; пусто — автоматически"
+      SOMI_OHIF_VERSION:
+        type: string
+        required: false
+        default: ""
+        description: "Версия OHIF Viewer; пусто — автоматически"
     tasks:
       - name: build-push-somi
         env:
@@ -43,7 +53,9 @@ workflows:
           # cr/<слаг_организации>/<ID_реестра>
           REGISTRY_PATH: cr/novoscript/cn1h0hnldug1ekgf4qtc
           IMAGE_NAME: somi
-          IMAGE_TAG: ${{ inputs.IMAGE_TAG }}
+          SOMI_VERSION: ${{ inputs.SOMI_VERSION }}
+          SOMI_GIT_COMMIT: ${{ inputs.SOMI_GIT_COMMIT }}
+          SOMI_OHIF_VERSION: ${{ inputs.SOMI_OHIF_VERSION }}
         cubes:
           # --- 1. Токен авторизации для выгрузки -------------------------
           # Готовый кубик SourceCraft: обменивает токен SourceCraft на
@@ -58,7 +70,7 @@ workflows:
           - name: build-image
             script:
               - cd ./astra/docker
-              - docker build --pull -t somi:ci .
+              - make somi
 
           # --- 3. Проверка собранного образа -----------------------------
           # Контрольные проверки ПОСЛЕ сборки (дублируют проверку из
@@ -70,7 +82,7 @@ workflows:
             script:
               - cd ./astra/docker
               - |
-                docker run --rm --entrypoint /bin/sh somi:ci -c '
+                docker run --rm --entrypoint /bin/sh somi:latest -c '
                   echo "=== Установленные пакеты СОМИ и apache2 ===";
                   dpkg -l | grep -E "^ii\s+(somi|somi-core|somi-ui|somi-ohif-viewer|apache2)" || {
                     echo "FATAL: пакеты СОМИ не установлены"; exit 1; }
@@ -87,26 +99,6 @@ workflows:
             script:
               - cd ./astra/docker
               - echo "$CR_TOKEN" | docker login --username iam --password-stdin "$REGISTRY"
-              # Тег: IMAGE_TAG из ручного запуска, иначе git-тег без "v",
-              # иначе короткий SHA коммита
-              - |
-                if [ -n "$IMAGE_TAG" ]; then
-                  VERSION="$IMAGE_TAG"
-                  echo "Тег из параметров запуска: $VERSION"
-                else
-                  VERSION=$(git describe --tags --exact-match 2>/dev/null | sed 's/^v//' || true)
-                  if [ -z "$VERSION" ]; then
-                    VERSION=$(git rev-parse --short HEAD)
-                    echo "Git-тега нет, использую SHA коммита: $VERSION"
-                  else
-                    echo "Git-тег: $VERSION"
-                  fi
-                fi
-                echo "VERSION=$VERSION" > /tmp/somi-version
-              - . /tmp/somi-version
-              - docker tag somi:ci "$REGISTRY/$REGISTRY_PATH/$IMAGE_NAME:$VERSION"
-              - docker tag somi:ci "$REGISTRY/$REGISTRY_PATH/$IMAGE_NAME:latest"
-              - docker push "$REGISTRY/$REGISTRY_PATH/$IMAGE_NAME:$VERSION"
-              - docker push "$REGISTRY/$REGISTRY_PATH/$IMAGE_NAME:latest"
+              - make push
               - docker logout "$REGISTRY"
-              - 'echo "Готово: $REGISTRY/$REGISTRY_PATH/$IMAGE_NAME:$VERSION (+latest)"'
+              - 'echo "Готово: $REGISTRY/$REGISTRY_PATH/$IMAGE_NAME:latest"'
