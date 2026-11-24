@@ -8,6 +8,9 @@ SOMI_OHIF_VERSION := $(or $(SOMI_OHIF_VERSION),3.13.15-1)
 IMAGE_NAME := $(or $(IMAGE_NAME),somi)
 IMAGE_VERSION=$(if $(SOMI_GIT_COMMIT),$(SOMI_VERSION)-sha-$(SOMI_GIT_COMMIT),$(SOMI_VERSION))
 
+REGISTRY := $(or $(REGISTRY),pkg.sourcecraft.tech)
+REGISTRY_PATH := $(or $(REGISTRY_PATH),cr/novoscript/cn1h0hnldug1ekgf4qtc)
+
 somi:
 	echo "Старт сборки контейнера СОМИ $(IMAGE_NAME):$(IMAGE_VERSION), OHIF $(SOMI_OHIF_VERSION)"
 	docker build \
@@ -19,9 +22,11 @@ somi:
 	    -t $(IMAGE_NAME):latest .
 
 push:
-	echo "Старт выгрузки контейнера СОМИ $(IMAGE_NAME):$(IMAGE_VERSION), OHIF $(SOMI_OHIF_VERSION)"
-	docker push "$(IMAGE_NAME):$(IMAGE_VERSION)"
-	docker push "$(IMAGE_NAME):latest"
+	echo "Старт выгрузки контейнера СОМИ $(IMAGE_NAME):latest (OHIF $(SOMI_OHIF_VERSION)) в $(REGISTRY)/$(REGISTRY_PATH)/$(IMAGE_NAME):$(IMAGE_VERSION)"
+	docker tag $(IMAGE_NAME):latest "$(REGISTRY)/$(REGISTRY_PATH)/$(IMAGE_NAME):$(IMAGE_VERSION)"
+	docker tag $(IMAGE_NAME):latest "$(REGISTRY)/$(REGISTRY_PATH)/$(IMAGE_NAME):latest"
+	docker push "$(REGISTRY)/$(REGISTRY_PATH)/$(IMAGE_NAME):$(IMAGE_VERSION)"
+	docker push "$(REGISTRY)/$(REGISTRY_PATH)/$(IMAGE_NAME):latest"
 
 scout:
 	docker run --rm \
