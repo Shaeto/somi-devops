@@ -7,7 +7,7 @@
 
 ```sh
 apt install -y make git docker.io
-git clone https://gitflic.ru/project/novoscript/somi-devops.git
+git clone https://git@git.sourcecraft.dev/novoscript/somi-devops.git
 cd somi-devops
 make somi-docker
 ```
@@ -21,11 +21,15 @@ make somi-docker
 
 ### Astra Linux 1.8
 
+Установка пакетов, конфигурирование сервисов [текст скрипта](https://sourcecraft.dev/api/file/novoscript/somi-devops/astra/setup/somi_astra18_x64_86_initial_setup.sh?rev=master)
 ```sh
-curl -s https://gitflic.ru/project/novoscript/somi-devops/blob/raw?file=astra%2Fsetup%2Fnovoscript_astra18_x64_86_somi_initial_setup.sh | sudo bash
+curl -s "https://sourcecraft.dev/api/file/novoscript/somi-devops/astra/setup/somi_astra18_x64_86_initial_setup.sh?rev=master" | sudo bash
 ```
 
-[текст скрипта](https://gitflic.ru/project/novoscript/somi-devops/blob/raw?file=astra%2Fsetup%2Fnovoscript_astra18_x64_86_somi_initial_setup.sh)
+Первичная настройка СОМИ [текст скрипта](https://sourcecraft.dev/api/file/novoscript/somi-devops/linux/setup/somi_linux_initial_config.sh?rev=master)
+```sh
+curl -s "https://sourcecraft.dev/api/file/novoscript/somi-devops/linux/setup/somi_linux_initial_config.sh?rev=master" | sudo -u somi bash
+```
 
 ## Развертывание на Kubernetes
 
