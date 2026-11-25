@@ -36,6 +36,10 @@ docker compose --project-directory compose/demo up -d --pull always
   ```sh
   docker compose --project-directory compose/demo down -v
   ```
+* **Остановка с сохранением данных для следующего запуска:**
+  ```sh
+  docker compose --project-directory compose/demo down
+  ```
 
 <details>
 <summary><b>Для разработчиков: локальная сборка образа</b></summary>
