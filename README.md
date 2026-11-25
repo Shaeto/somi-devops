@@ -29,7 +29,7 @@ docker compose --project-directory compose/demo up -d --pull always
 
 ### 4. Проверка работы
 
-* **Веб-интерфейс / DICOM-вьювер:** откройте в браузере `http://localhost:8443`
+* **Веб-интерфейс / DICOM-вьювер:** откройте в браузере `https://localhost:8443`
   (пользователь **admin**, пароль **demo**)
 * **DICOM SCP:** AE **SOMI** TCP PORT **11104**
 * **Остановка и очистка стенда:**
