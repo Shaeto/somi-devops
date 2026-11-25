@@ -1,67 +1,72 @@
 # СОМИ DEVOPS
 
-Скрипты, конфигурации и прочее нужное для установки, настройки СОМИ на выделенных серверах а также
-конфигурации для автоматизации развертывания контейнеризированной версии СОМИ
+Скрипты, конфигурации и манифесты для быстрого запуска демонстрации, развертывания в Docker и установки **СОМИ (Система обработки медицинской информации)** на выделенных серверах (включая **Astra Linux 1.8**).
 
-## Подготовка
+* **Исходный код ядра СОМИ (AGPLv3):** [sourcecraft.dev/novoscript/somi](https://sourcecraft.dev/novoscript/somi)
+* **Официальный сайт:** [novoscript.ru](https://novoscript.ru)
 
-### Установка зависимостей
+---
+
+## Быстрый старт: Демонстрация в Docker (за 2 минуты)
+
+Демо-стенд автоматически поднимает ядро СОМИ, веб-вьювер и эмулятор медицинского оборудования.
+
+### 1. Установка зависимостей (Ubuntu / Debian)
 ```sh
-apt install -y make git docker.io
+sudo apt update && sudo apt install -y make git docker.io docker-compose-v2
 ```
 
-### Получение файлов данного репозитория
+### 2. Клонирование репозитория
 ```sh
 git clone https://git@git.sourcecraft.dev/novoscript/somi-devops.git
 cd somi-devops
 ```
 
-## Демонстрация
-
-### Запуск демонстрации на основе готового образа
+### 3. Запуск готового демо-стенда
 ```sh
 docker compose --project-directory compose/demo up -d
 ```
 
-### Остановка демонстрации на основе готового образа
-```sh
-docker compose --project-directory compose/demo down
-```
+### 4. Проверка работы
 
-### Локальная сборка образа и запуск демонстрации
+* **Веб-интерфейс / DICOM-вьювер:** откройте в браузере `http://localhost:8443`
+  (пользователь **admin**, пароль **demo**)
+* **DICOM SCP:** AE **SOMI** TCP PORT **11104**
+* **Остановка и очистка стенда:**
+  ```sh
+  docker compose --project-directory compose/demo down -v
+  ```
+
+<details>
+<summary><b>Для разработчиков: локальная сборка образа</b></summary>
+
+Если вы хотите собрать контейнер локально вместо загрузки готового образа:
 ```sh
+# Запуск с локальной сборкой
 docker compose --project-directory compose/demo --profile dev up -d --build
-```
 
-### Остановка демонстрации на основе локального образа
-```sh
+# Остановка
 docker compose --project-directory compose/demo --profile dev down
-```
 
-### Сборка Docker контейнера (опционально)
-
-```sh
+# Отдельная сборка Docker-контейнера через Make
 make somi-docker
 ```
+</details>
 
-## Установка на выделенном сервере
+---
 
-**Обратите внимание:** в скриптах и в командах может использоваться sudo, 
- поэтому пользователь под которым запускаются средства автоматизации установки должен 
- входить в группу sudoers. Для полностью неинтерактивной установки лучше запускать 
- из под root.
+## Установка на выделенном сервере (Production)
 
-### Astra Linux 1.8
+> **Важно:** Скрипты используют `sudo`. Запускайте их от имени пользователя, входящего в группу `sudoers`, либо из-под `root`.
 
-Установка пакетов, конфигурирование сервисов [текст скрипта](https://sourcecraft.dev/api/file/novoscript/somi-devops/astra/setup/somi_astra18_x64_86_initial_setup.sh?rev=master)
+### Astra Linux 1.8 (x86_64)
+
+1. Установка пакетов, конфигурирование сервисов [текст скрипта](https://sourcecraft.dev/api/file/novoscript/somi-devops/astra/setup/somi_astra18_x64_86_initial_setup.sh?rev=master)
 ```sh
 curl -s "https://sourcecraft.dev/api/file/novoscript/somi-devops/astra/setup/somi_astra18_x64_86_initial_setup.sh?rev=master" | sudo bash
 ```
 
-Первичная настройка СОМИ [текст скрипта](https://sourcecraft.dev/api/file/novoscript/somi-devops/linux/setup/somi_linux_initial_config.sh?rev=master)
+2. Первичная настройка СОМИ [текст скрипта](https://sourcecraft.dev/api/file/novoscript/somi-devops/linux/setup/somi_linux_initial_config.sh?rev=master)
 ```sh
 curl -s "https://sourcecraft.dev/api/file/novoscript/somi-devops/linux/setup/somi_linux_initial_config.sh?rev=master" | sudo -u somi bash
 ```
-
-## Развертывание на Kubernetes
-
