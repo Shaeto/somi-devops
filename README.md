@@ -24,7 +24,7 @@ cd somi-devops
 
 ### 3. Запуск готового демо-стенда
 ```sh
-docker compose --project-directory compose/demo up -d
+docker compose --project-directory compose/demo up -d --pull always
 ```
 
 ### 4. Проверка работы
