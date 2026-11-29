@@ -27,6 +27,7 @@ tokens:
 
 workflows:
   build-and-push-somi:
+    runs_on: self-hosted
     inputs:
       SOMI_VERSION:
         type: string
