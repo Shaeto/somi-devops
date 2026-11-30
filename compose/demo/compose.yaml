@@ -20,7 +20,7 @@ services:
     image: caddy:2
     # Если Docker Hub недоступен — прокси реестра GitFlic:
     #   image: registry.gitflic.ru/caddy:2
-    restart: unless-stopped
+    restart: on-failure:3
     ports:
       - "8443:443"
     environment:
