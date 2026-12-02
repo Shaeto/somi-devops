@@ -1,29 +1,18 @@
 # =====================================================================
 # СОМИ в контейнере — универсальный Dockerfile (Astra 1.8 / Debian 13)
-# Сборка Astra (по умолчанию): docker build -t <registry>/somi:TAG .
-# Сборка Debian 13:            docker build --build-arg TARGET_OS=debian -t <registry>/somi:TAG .
+# Сборка Astra 1.8 (по умолчанию):
+#   docker build -t <registry>/somi:TAG .
+# Сборка Debian 13 (Trixie):
+#   docker build --build-arg BASE_IMAGE=debian:trixie-slim --build-arg TARGET_OS=trixie -t <registry>/somi:TAG .
 # Состав сборки: s6-overlay (PID 1) + пакеты СОМИ (somi, somi-core, somi-ui, somi-ohif-viewer)
 #                + apache2 + внешний PostgreSQL
 # Хранилища: /var/somi
 # =====================================================================
 
-ARG TARGET_OS=astra
+ARG BASE_IMAGE=registry.astralinux.ru/library/astra/ubi18:latest
+FROM ${BASE_IMAGE}
 
-# --- Стадия 1А: База Astra Linux 1.8 ---------------------------------
-FROM registry.astralinux.ru/library/astra/ubi18:latest AS base-astra
-ENV SOMI_DIST=alse1.8
-
-# --- Стадия 1Б: База Debian 13 (Trixie) ------------------------------
-FROM debian:trixie-slim AS base-debian
-ENV SOMI_DIST=trixie
-# Опционально: раскомментируйте, если нужны зеркала Яндекса для Debian
-# RUN sed -i 's|deb.debian.org|mirror.yandex.ru|g' /etc/apt/sources.list.d/debian.sources
-
-# --- Финальная стадия: общая логика сборки ---------------------------
-FROM base-${TARGET_OS} AS final
-
-# Повторно объявляем ARG, чтобы использовать внутри финальной стадии
-ARG TARGET_OS
+ARG TARGET_OS=alse1.8
 ARG DEBIAN_FRONTEND=noninteractive
 
 # --- Системные зависимости -------------------------------------------
@@ -50,9 +39,9 @@ RUN sed -i -e 's/# ru_RU.UTF-8 UTF-8/ru_RU.UTF-8 UTF-8/' /etc/locale.gen \
 # --- Установка s6-overlay v3 -----------------------------------------
 ARG S6_OVERLAY_VERSION=3.2.3.2
 RUN set -eux; \
-    curl -fsSL https://github.com{S6_OVERLAY_VERSION}/s6-overlay-noarch.tar.xz -o /tmp/s6-noarch.tar.xz; \
+    curl -fsSL https://github.com/just-containers/s6-overlay/releases/download/v${S6_OVERLAY_VERSION}/s6-overlay-noarch.tar.xz -o /tmp/s6-noarch.tar.xz; \
     tar -C / -Jxpf /tmp/s6-noarch.tar.xz; \
-    curl -fsSL https://github.com{S6_OVERLAY_VERSION}/s6-overlay-x86_64.tar.xz -o /tmp/s6-x86_64.tar.xz; \
+    curl -fsSL https://github.com/just-containers/s6-overlay/releases/download/v${S6_OVERLAY_VERSION}/s6-overlay-x86_64.tar.xz -o /tmp/s6-x86_64.tar.xz; \
     tar -C / -Jxpf /tmp/s6-x86_64.tar.xz; \
     rm -f /tmp/s6-noarch.tar.xz /tmp/s6-x86_64.tar.xz
 
@@ -69,7 +58,7 @@ RUN echo "ServerName localhost" >> /etc/apache2/apache2.conf
 RUN set -eux; \
     a2dissite 000-default || true; \
     a2disconf other-vhosts-access-log || true; \
-    if [ "${TARGET_OS}" = "astra" ]; then \
+    if [ "${TARGET_OS}" = "alse1.8" ]; then \
         /usr/bin/sed -i "s/^[[:blank:]\#]*AstraMode.*on.*$/AstraMode off/" /etc/apache2/apache2.conf || true; \
         /usr/bin/sed -i "s/^[[:blank:]\#]*AstraAudit.*on.*$/AstraAudit off/" /etc/apache2/apache2.conf || true; \
     fi; \
@@ -91,11 +80,13 @@ LABEL org.opencontainers.image.revision=$SOMI_GIT_COMMIT
 LABEL org.opencontainers.image.base.os=$TARGET_OS
 
 ARG SOMI_OHIF_VERSION=3.13.16-1
-ARG SOMI_REPO="https://yandexcloud.net"
-ARG SOMI_KEY_URL="https://sourcecraft.dev"
+ARG SOMI_REPO=""
+ARG SOMI_REPO_ALSE18="https://registry.yandexcloud.net/debian/cn1opanr3c57rsgectr8"
+ARG SOMI_REPO_TRIXIE="https://registry.yandexcloud.net/debian/cn1msvccdkf8i0r99q2r"
+ARG SOMI_KEY_URL="https://sourcecraft.dev/api/file/novoscript/novoscript/keys/novoscript_deb_2026_yandex_cloud_registry_pub.asc?rev=master"
 ARG SOMI_KEY_FP=B8283592AF92690775F857474783A6B2C221038C
 
-# Позволяем переопределить имя дистрибутива в репозитории при сборке (по умолчанию берется из ENV стадии)
+# Опциональное переопределение ветки репозитория (по умолчанию используется значение TARGET_OS)
 ARG SOMI_REPO_DIST=""
 
 RUN set -eux; \
@@ -112,8 +103,19 @@ RUN set -eux; \
     gpg --dearmor -o /etc/apt/keyrings/somi.gpg /tmp/somi.asc; \
     chmod 0644 /etc/apt/keyrings/somi.gpg; \
     rm -f /tmp/somi.asc; \
-    DIST="${SOMI_REPO_DIST:-${SOMI_DIST}}"; \
-    echo "deb [signed-by=/etc/apt/keyrings/somi.gpg] ${SOMI_REPO} ${DIST} main" \
+    \
+    if [ -n "${SOMI_REPO}" ]; then \
+        REPO_URL="${SOMI_REPO}"; \
+    else \
+        case "${TARGET_OS}" in \
+            alse1.8) REPO_URL="${SOMI_REPO_ALSE18}" ;; \
+            trixie)  REPO_URL="${SOMI_REPO_TRIXIE}" ;; \
+            *)       echo "FATAL: неизвестная TARGET_OS=${TARGET_OS}, задайте SOMI_REPO явно" >&2; exit 1 ;; \
+        esac; \
+    fi; \
+    \
+    DIST="${SOMI_REPO_DIST:-${TARGET_OS}}"; \
+    echo "deb [signed-by=/etc/apt/keyrings/somi.gpg] ${REPO_URL} ${DIST} main" \
         > /etc/apt/sources.list.d/somi.list
 
 RUN echo "path-include /usr/share/locale/*/LC_MESSAGES/somi.mo" > /etc/dpkg/dpkg.cfg.d/docker-include-somi

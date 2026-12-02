@@ -3,11 +3,10 @@
 all: somi
 
 # собираем аргументы для docker build если они заданы
-ARG_VARS := SOMI_VERSION SOMI_GIT_COMMIT SOMI_OHIF_VERSION
+ARG_VARS := BASE_IMAGE TARGET_OS SOMI_VERSION SOMI_GIT_COMMIT SOMI_OHIF_VERSION
 BUILD_ARGS := $(foreach v,$(ARG_VARS),$(if $($(v)),--build-arg $(v)=$($(v))))
 
 IMAGE_NAME := $(or $(IMAGE_NAME),somi)
-TARGET_OS := $(or $(TARGET_OS),astra)
 
 REGISTRY_URL := $(or $(REGISTRY_URL),registry.yandexcloud.net/cn1h0hnldug1ekgf4qtc)
 
