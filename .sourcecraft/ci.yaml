@@ -1,8 +1,8 @@
 # =====================================================================
 # SourceCraft CI/CD — сборка образа СОМИ и выгрузка в реестр
-#   pkg.sourcecraft.tech/cr/novoscript/cn1h0hnldug1ekgf4qtc
 # =====================================================================
 
+# Если нужен ТОЛЬКО ручной запуск — закомментируйте блок on:
 on:
   push:
     - workflows: build-and-push-somi
@@ -22,12 +22,12 @@ workflows:
         type: string
         required: true
         default: "alse1.8"
-        description: "Целевой дистрибутив"
+        description: "Целевой дистрибутив (alse1.8 или trixie)"
       BASE_IMAGE:
         type: string
-        required: true
-        default: "registry.astralinux.ru/library/astra/ubi18:latest"
-        description: "Базовый Docker-образ"
+        required: false
+        default: ""
+        description: "Базовый Docker-образ (пусто — автовыбор по TARGET_OS в Makefile)"
       REGISTRY:
         type: string
         required: true
@@ -42,17 +42,17 @@ workflows:
         type: string
         required: false
         default: ""
-        description: "Версия СОМИ (например 4.5.0-48); пусто — автоматически"
+        description: "Версия СОМИ (например 4.5.0-48); пусто — из Dockerfile"
       SOMI_GIT_COMMIT:
         type: string
         required: false
         default: ""
-        description: "Git комит сборки СОМИ; пусто — автоматически"
+        description: "Git коммит сборки СОМИ; пусто — из Dockerfile"
       SOMI_OHIF_VERSION:
         type: string
         required: false
         default: ""
-        description: "Версия OHIF Viewer; пусто — автоматически"
+        description: "Версия OHIF Viewer; пусто — из Dockerfile"
     tasks:
       - name: build-push-somi
         env:
@@ -65,9 +65,7 @@ workflows:
           SOMI_GIT_COMMIT: ${{ inputs.SOMI_GIT_COMMIT }}
           SOMI_OHIF_VERSION: ${{ inputs.SOMI_OHIF_VERSION }}
         cubes:
-          # --- 1. Токен авторизации для выгрузки -------------------------
-          # Готовый кубик SourceCraft: обменивает токен SourceCraft на
-          # IAM-токен Yandex Cloud и сохраняет его в outputs.IAM_TOKEN.
+          # --- 1. Токен авторизации для Yandex Cloud ---------------------
           - name: get-iam-token
             env:
               ID_TOKEN: ${{ tokens.SERVICE_CONNECTION.id_token }}
@@ -81,14 +79,8 @@ workflows:
               - make somi
 
           # --- 3. Проверка собранного образа -----------------------------
-          # Контрольные проверки ПОСЛЕ сборки (дублируют проверку из
-          # Dockerfile — страховка на случай её ослабления):
-          #   • somi-пакеты установлены;
-          #   • apache2 на месте;
-          #   • НЕТ серверных пакетов postgres (они не должны тянуться).
           - name: verify-image
             script:
-              - cd docker
               - |
                 docker run --rm --entrypoint /bin/sh somi:ci -c '
                   echo "=== Установленные пакеты СОМИ и apache2 ===";
@@ -100,7 +92,7 @@ workflows:
                   fi
                   echo "Проверки пройдены"'
 
-          # --- 4. Выгрузка в реестр SourceCraft ---------------------------
+          # --- 4. Выгрузка в реестр -------------------------------------
           - name: push-image
             env:
               CR_TOKEN: ${{ cubes.get-iam-token.outputs.IAM_TOKEN }}
@@ -109,4 +101,4 @@ workflows:
               - echo "$CR_TOKEN" | docker login --username iam --password-stdin "$REGISTRY"
               - make push
               - docker logout "$REGISTRY"
-              - 'echo "Готово: $REGISTRY_URL/$IMAGE_NAME:latest"'
+              - 'echo "Готово: $REGISTRY_URL/$IMAGE_NAME:latest-$TARGET_OS"'
