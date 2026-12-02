@@ -1,5 +1,9 @@
 # СОМИ DEVOPS
 
+[![Русский](https://shields.io)](README.md)
+[![English](https://shields.io)](README.en.md)
+[![License: AGPL v3](https://shields.io)](https://gnu.org)
+
 Скрипты, конфигурации и манифесты для быстрого запуска демонстрации, развертывания в Docker и установки **СОМИ (Система обработки медицинской информации)** на выделенных серверах (включая **Astra Linux 1.8**).
 
 * **Исходный код ядра СОМИ (AGPLv3):** [sourcecraft.dev/novoscript/somi](https://sourcecraft.dev/novoscript/somi)
