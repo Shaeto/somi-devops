@@ -1,8 +1,9 @@
 # СОМИ DEVOPS
 
-[![Русский](https://shields.io)](README.md)
-[![English](https://shields.io)](README.en.md)
-[![License: AGPL v3](https://shields.io)](https://gnu.org)
+[![Русский](assets/badges/lang-ru-active.svg)](README.md)
+[![English](assets/badges/lang-en-inactive.svg)](README.en.md)
+[![License: AGPL v3](assets/badges/license-agplv3.svg)](https://gnu.org)
+[![Docker](assets/badges/docker.svg)](#быстрый-старт-демонстрация-в-docker-за-2-минуты)
 
 Скрипты, конфигурации и манифесты для быстрого запуска демонстрации, развертывания в Docker и установки **СОМИ (Система обработки медицинской информации)** на выделенных серверах (включая **Astra Linux 1.8**).
 

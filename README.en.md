@@ -1,8 +1,9 @@
 # SOMI DEVOPS
 
-[![Русский](https://shields.io)](README.md)
-[![English](https://shields.io)](README.en.md)
-[![License: AGPL v3](https://shields.io)](https://gnu.org)
+[![Русский](assets/badges/lang-ru-inactive.svg)](README.md)
+[![English](assets/badges/lang-en-active.svg)](README.en.md)
+[![License: AGPL v3](assets/badges/license-agplv3.svg)](https://gnu.org)
+[![Docker](assets/badges/docker.svg)](#quick-start-docker-demo-in-2-minutes)
 
 Scripts, configurations, and manifests for quickly launching a demo, deploying via Docker, and installing **SOMI (Medical Information Processing System)** on dedicated servers.
 
