@@ -5,7 +5,7 @@
 [![License: AGPL v3](assets/badges/license-agplv3.svg)](https://gnu.org)
 [![Docker](assets/badges/docker.svg)](#quick-start-docker-demo-in-2-minutes)
 
-Scripts, configurations, and manifests for quickly launching a demo, deploying via Docker, and installing **SOMI (Medical Information Processing System)** on dedicated servers.
+Scripts, configurations, and manifests for quickly launching a demo, deploying via Docker, and installing **SOMI (System for Operating Medical Information)** on dedicated servers.
 
 * **SOMI Core Source Code (AGPLv3):** [https://github.com/Shaeto/somi](https://github.com/Shaeto/somi)
 * **Official Website:** [novoscript.ru](https://novoscript.ru)
