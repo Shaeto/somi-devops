@@ -1,0 +1,70 @@
+name: Template - Build and Push Container to Registry
+
+on:
+  workflow_call:
+    inputs:
+      registry:
+        description: 'Адрес реестра для авторизации'
+        required: true
+        type: string
+      registry_url:
+        description: 'URL реестра для выгрузки'
+        required: true
+        type: string
+      distro:
+        description: 'Целевой дистрибутив (TARGET_OS)'
+        required: true
+        type: string
+      image:
+        description: 'Базовый Docker-образ (BASE_IMAGE)'
+        required: true
+        type: string
+    secrets:
+      YC_API_KEY:
+        required: false
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build-and-upload:
+    runs-on: ubuntu-latest
+    env:
+      TARGET_OS: ${{ inputs.distro }}
+      BASE_IMAGE: ${{ inputs.image }}
+      REGISTRY: ${{ inputs.registry }}
+      REGISTRY_URL: ${{ inputs.registry_url }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build container for ${{ inputs.distro }}
+        working-directory: docker
+        run: |
+          make somi
+
+      - name: Log in to Container Registry (${{ inputs.registry }})
+        run: |
+          if [ "$REGISTRY" = "ghcr.io" ]; then
+            echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          elif [ "$REGISTRY" = "registry.yandexcloud.net" ]; then
+            if [ -z "${{ secrets.YC_API_KEY }}" ]; then
+              echo "FATAL: секрет YC_API_KEY не задан для Yandex Cloud" >&2
+              exit 1
+            fi
+            echo "${{ secrets.YC_API_KEY }}" | docker login registry.yandexcloud.net -u iam --password-stdin
+          else
+            echo "FATAL: неизвестный реестр $REGISTRY" >&2
+            exit 1
+          fi
+
+      - name: Upload container to Registry ${{ inputs.registry_url }}
+        working-directory: docker
+        run: |
+          make push
+
+      - name: Log out from Registry
+        if: always()
+        run: docker logout "$REGISTRY"

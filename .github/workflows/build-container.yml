@@ -1,4 +1,4 @@
-name: Build and Publish DEB Package
+name: Build and Publish Container
 
 on:
   workflow_dispatch:
@@ -14,6 +14,7 @@ on:
 
 permissions:
   contents: read
+  packages: write
 
 jobs:
   resolve-platform:
@@ -29,7 +30,7 @@ jobs:
           case "${{ inputs.platform }}" in
             debian-13-trixie)
               echo "distro=trixie" >> $GITHUB_OUTPUT
-              echo "image=debian:trixie" >> $GITHUB_OUTPUT
+              echo "image=debian:trixie-slim" >> $GITHUB_OUTPUT
               echo "registry=ghcr.io" >> $GITHUB_OUTPUT
               echo "registry_url=ghcr.io/shaeto" >> $GITHUB_OUTPUT
               ;;
@@ -43,7 +44,7 @@ jobs:
 
   run-build:
     needs: resolve-platform
-    uses: ./.github/workflows/deb-build-template.yml
+    uses: ./.github/workflows/container-build-template.yml
     with:
       registry: ${{ needs.resolve-platform.outputs.registry }}
       registry_url: ${{ needs.resolve-platform.outputs.registry_url }}
