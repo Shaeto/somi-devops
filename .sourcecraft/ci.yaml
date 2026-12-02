@@ -1,17 +1,6 @@
 # =====================================================================
 # SourceCraft CI/CD — сборка образа СОМИ и выгрузка в реестр
 #   pkg.sourcecraft.tech/cr/novoscript/cn1h0hnldug1ekgf4qtc
-#
-# Запуск ТОЛЬКО вручную: Код → CI/CD → «Новый запуск» → выбрать
-# workflow build-and-push-somi и ветку.
-#
-# Тегирование образа:
-#   • при ручном запуске можно задать параметр IMAGE_TAG (inputs) —
-#     он станет тегом образа (например 4.5.0-48);
-#   • если параметр не задан и коммит помечен git-тегом (v*) → тег =
-#     git-тегу без префикса "v";
-#   • иначе → короткий SHA коммита;
-#   • дополнительно всегда обновляется тег latest.
 # =====================================================================
 
 on:
@@ -29,6 +18,26 @@ workflows:
   build-and-push-somi:
     runs_on: self-hosted
     inputs:
+      TARGET_OS:
+        type: string
+        required: true
+        default: "alse1.8"
+        description: "Целевой дистрибутив"
+      BASE_IMAGE:
+        type: string
+        required: true
+        default: "registry.astralinux.ru/library/astra/ubi18:latest"
+        description: "Базовый Docker-образ"
+      REGISTRY:
+        type: string
+        required: true
+        default: "registry.yandexcloud.net"
+        description: "Адрес реестра для авторизации"
+      REGISTRY_URL:
+        type: string
+        required: true
+        default: "registry.yandexcloud.net/cn1h0hnldug1ekgf4qtc"
+        description: "URL реестра выгрузки контейнера"
       SOMI_VERSION:
         type: string
         required: false
@@ -47,8 +56,10 @@ workflows:
     tasks:
       - name: build-push-somi
         env:
-          REGISTRY: registry.yandexcloud.net
-          REGISTRY_URL: registry.yandexcloud.net/cn1h0hnldug1ekgf4qtc
+          TARGET_OS: ${{ inputs.TARGET_OS }}
+          BASE_IMAGE: ${{ inputs.BASE_IMAGE }}
+          REGISTRY: ${{ inputs.REGISTRY }}
+          REGISTRY_URL: ${{ inputs.REGISTRY_URL }}
           IMAGE_NAME: somi
           SOMI_VERSION: ${{ inputs.SOMI_VERSION }}
           SOMI_GIT_COMMIT: ${{ inputs.SOMI_GIT_COMMIT }}
