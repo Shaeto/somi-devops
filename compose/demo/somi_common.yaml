@@ -24,9 +24,9 @@ services:
       LC_ALL: ru_RU.UTF-8
       TZ: Europe/Moscow
     ports:
-      # DICOM C-STORE. На хосте 11104, чтобы не требовать root и не
-      # конфликтовать с существующими службами
-      - "11104:104"
+      # DICOM C-STORE. По умолчанию 11104 на хосте (настраивается через DICOM_PORT),
+      # чтобы не требовать root и не конфликтовать с существующими службами
+      - "${DICOM_PORT:-11104}:104"
     volumes:
       # Хранилища СОМИ — процессы создают внутреннюю структуру сами,
       # монтируется целиком, вложенные каталоги заранее не создаём
@@ -48,28 +48,3 @@ services:
       retries: 20
       start_period: 30s
     restart: unless-stopped
-
-volumes:
-  pg-data:
-  somi-data:
-  somi-conf:
-  caddy-data:
-  caddy-config:
-
-configs:
-  somi_caddyfile:
-    content: |
-      {
-          # отключаем авто-конфигурацию переброса 80->443
-          auto_https disable_redirects
-      }
-      https://localhost {
-          # Используем внутренний генератор сертификатов
-          tls internal
-          # Перенаправляем трафик на стандартный HTTP-порт контейнера somi
-          reverse_proxy somi:8080 {
-              header_up X-Real-IP {remote_host}
-              header_up X-Forwarded-For {remote_host}
-              header_up X-Forwarded-Proto {scheme}
-          }
-      }

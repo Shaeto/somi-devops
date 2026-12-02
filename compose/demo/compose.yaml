@@ -1,9 +1,16 @@
 # =====================================================================
 # Docker Compose — демонстрационный запуск СОМИ
 #
-# Запуск:
-#   docker compose up --build
-#   Web UI:   https://localhost:8443
+# Запуск (prod — готовый образ из реестра):
+#   docker compose --profile prod up -d
+#   TARGET_OS=trixie SOMI_REGISTRY=ghcr.io/shaeto docker compose --profile prod up -d
+#
+# Запуск (dev — локальная сборка из ../../docker):
+#   docker compose --profile dev up --build -d
+#   TARGET_OS=trixie BASE_IMAGE=debian:trixie-slim docker compose --profile dev up --build -d
+#
+# Доступ:
+#   Web UI:   https://localhost:8443 (порт настраивается через HTTPS_PORT)
 #   DICOM:    localhost:11104 (порт 104 внутри контейнера)
 #
 # Пароль БД и порты — демонстрационные.
@@ -55,19 +62,23 @@ services:
     # Порт наружу не открываем: psql к демо-БД — только изнутри сети
     # (docker compose exec postgres psql -U somi -d somi)
 
-  # ---------------- СОМИ (см somi.yaml)--------------------------------
+  # ---------------- СОМИ (см somi_common.yaml) -------------------------
   somi-prod:
     extends:
       file: somi_common.yaml
       service: somi
-    image: ${SOMI_REGISTRY:-registry.yandexcloud.net/cn1h0hnldug1ekgf4qtc}/somi:${SOMI_TAG:-latest}
+    image: ${SOMI_REGISTRY:-registry.yandexcloud.net/cn1h0hnldug1ekgf4qtc}/somi:${SOMI_TAG:-latest}-${TARGET_OS:-alse1.8}
     profiles: ["prod"]
 
   somi-dev:
     extends:
       file: somi_common.yaml
       service: somi
-    build: ../../docker
+    build:
+      context: ../../docker
+      args:
+        TARGET_OS: ${TARGET_OS:-alse1.8}
+        BASE_IMAGE: ${BASE_IMAGE:-registry.astralinux.ru/library/astra/ubi18:latest}
     image: somi:ci
     profiles: ["dev"]
 
