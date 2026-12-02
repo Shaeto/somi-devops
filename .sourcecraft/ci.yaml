@@ -16,7 +16,7 @@ tokens:
 
 workflows:
   build-and-push-somi:
-#    runs_on: self-hosted
+    runs_on: self-hosted
     inputs:
       TARGET_OS:
         type: string
