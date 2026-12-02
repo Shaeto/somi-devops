@@ -48,7 +48,7 @@ workflows:
       - name: build-push-somi
         env:
           REGISTRY: registry.yandexcloud.net
-          REGISTRY_PATH: cn1h0hnldug1ekgf4qtc
+          REGISTRY_URL: registry.yandexcloud.net/cn1h0hnldug1ekgf4qtc
           IMAGE_NAME: somi
           SOMI_VERSION: ${{ inputs.SOMI_VERSION }}
           SOMI_GIT_COMMIT: ${{ inputs.SOMI_GIT_COMMIT }}
@@ -98,4 +98,4 @@ workflows:
               - echo "$CR_TOKEN" | docker login --username iam --password-stdin "$REGISTRY"
               - make push
               - docker logout "$REGISTRY"
-              - 'echo "Готово: $REGISTRY/$REGISTRY_PATH/$IMAGE_NAME:latest"'
+              - 'echo "Готово: $REGISTRY_URL/$IMAGE_NAME:latest"'

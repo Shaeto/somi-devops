@@ -7,9 +7,9 @@ ARG_VARS := SOMI_VERSION SOMI_GIT_COMMIT SOMI_OHIF_VERSION
 BUILD_ARGS := $(foreach v,$(ARG_VARS),$(if $($(v)),--build-arg $(v)=$($(v))))
 
 IMAGE_NAME := $(or $(IMAGE_NAME),somi)
+TARGET_OS := $(or $(TARGET_OS),astra)
 
-REGISTRY := $(or $(REGISTRY),registry.yandexcloud.net)
-REGISTRY_PATH := $(or $(REGISTRY_PATH),cn1h0hnldug1ekgf4qtc)
+REGISTRY_URL := $(or $(REGISTRY_URL),registry.yandexcloud.net/cn1h0hnldug1ekgf4qtc)
 
 somi:
 	echo "Старт сборки контейнера СОМИ $(IMAGE_NAME):ci"
@@ -24,11 +24,11 @@ get-labels:
 	$(eval IMAGE_VERSION := $(if $(SOMI_GIT_COMMIT),$(SOMI_VERSION)-sha-$(SOMI_GIT_COMMIT),$(SOMI_VERSION)))
 
 push: get-labels
-	echo "Старт выгрузки контейнера СОМИ $(IMAGE_NAME):ci в $(REGISTRY)/$(REGISTRY_PATH)/$(IMAGE_NAME):$(IMAGE_VERSION)"
-	docker tag $(IMAGE_NAME):ci "$(REGISTRY)/$(REGISTRY_PATH)/$(IMAGE_NAME):$(IMAGE_VERSION)"
-	docker tag $(IMAGE_NAME):ci "$(REGISTRY)/$(REGISTRY_PATH)/$(IMAGE_NAME):latest"
-	docker push "$(REGISTRY)/$(REGISTRY_PATH)/$(IMAGE_NAME):$(IMAGE_VERSION)"
-	docker push "$(REGISTRY)/$(REGISTRY_PATH)/$(IMAGE_NAME):latest"
+	echo "Старт выгрузки контейнера СОМИ $(IMAGE_NAME):ci в $(REGISTRY_URL)/$(IMAGE_NAME):$(IMAGE_VERSION)"
+	docker tag $(IMAGE_NAME):ci "$(REGISTRY_URL)/$(IMAGE_NAME):$(IMAGE_VERSION)"
+	docker tag $(IMAGE_NAME):ci "$(REGISTRY_URL)/$(IMAGE_NAME):latest"
+	docker push "$(REGISTRY_URL)/$(IMAGE_NAME):$(IMAGE_VERSION)"
+	docker push "$(REGISTRY_URL)/$(IMAGE_NAME):latest"
 
 scout:
 	docker run --rm \

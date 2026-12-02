@@ -1,19 +1,13 @@
-# СОМИ — сборка docker-образа (по составу пакетов 4.5.0-47)
+# СОМИ — сборка docker-образа
 
 ## Файлы
-- `Dockerfile` — образ на базе `registry.astralinux.ru/library/astra/ubi18:latest` (Astra Linux SE 1.8, apt); пакеты СОМИ ставятся из репозитория registry.gitflic.ru (alse1.8), версия закреплена через `ARG SOMI_VERSION` (по умолчанию 4.5.0-48); OHIF Viewer — `ARG SOMI_OHIF_VERSION` (3.13.12-1).
+- `Dockerfile` — образ по выбору на базе Astra Linux SE 1.8 или Debian 13 Trixie; версии закреплены через `ARG SOMI_VERSION`; OHIF Viewer — `ARG SOMI_OHIF_VERSION` (см в Dockerfile).
 - `s6-rc.d` + `user-bundles.d` — s6-overlay (PID 1): все сервисы СОМИ + apache2.
 - `s6-init.sh` — сидирование конфигов, установка схемы БД.
-- Ключ репозитория качается в Dockerfile по URL `.../dists/alse1.8/public-key.asc` и проверяется по отпечатку `ARG NOVOSCRIPT_KEY_FP` (OOO NovoScript, repository key 2025).
+- Ключ репозитория СОМИ проверяется по отпечатку `ARG NOVOSCRIPT_KEY_FP` (OOO NovoScript, repository key 2025).
 
-Начиная с somi 4.5.0-48 зависимость пакета на сервер postgresql убрана
-в репозитории — перепаковка fix_somi_deb.sh больше не нужна. Ключ
-репозитория скачивается на этапе сборки и проверяется по отпечатку.
 ## Хранилища
-По умолчанию всё под `/var/somi`. Внутреннее деление каталогов
-(storages, events, stat и т.д.) процессы СОМИ создают сами — Dockerfile
-и entrypoint НЕ создают вложенную структуру вручную, PVC монтируется
-на `/var/somi` целиком.
+По умолчанию всё под `/var/somi`.
 
 | Путь | Что там | Тип хранилища |
 |---|---|---|
@@ -73,10 +67,3 @@ docker run -d --name somi-test \
 docker logs -f somi-test
 docker exec -it somi-test /command/s6-svstat /run/service/somid
 ```
-
-## Проверки перед сборкой в прод
-1. Порты: apache на 8080; основной сервис СОМИ слушает внутренний порт — в vhost apache пропишите proxy_pass на него.
-2. Логи apache: по прежнему пишутся в файлы, контролируются logrotate@cron
-3. `stopwaitsecs=60` для somid — проверьте время закрытия DICOM-соединений.
-4. UID 10001 (Dockerfile) совпадает с `runAsUser` в манифестах Kubernetes.
-5. Схема БД: в манифестах установите переменную `SOMI_INSTALL_SCHEMA=1` или запускайте schema.install отдельным Job'ом.

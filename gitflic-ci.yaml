@@ -55,8 +55,8 @@ build-image:
   image:
     name: docker:cli
   scripts:
-    - cd astra/docker
-    - docker build --pull --build-arg SOMI_VERSION=$SOMI_VERSION --build-arg SOMI_GIT_COMMIT=$SOMI_GIT_COMMIT --build-arg SOMI_OHIF_VERSION=$SOMI_OHIF_VERSION -t $IMAGE_NAME:$IMAGE_VERSION .
+    - cd docker
+    - make somi
 
     # Контрольные проверки (дублируют проверку из Dockerfile):
     #   • somi-пакеты и apache2 установлены;

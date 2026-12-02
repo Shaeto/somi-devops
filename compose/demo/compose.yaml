@@ -22,7 +22,7 @@ services:
     #   image: registry.gitflic.ru/caddy:2
     restart: on-failure:3
     ports:
-      - "8443:443"
+      - "${HTTPS_PORT:-8443}:443"
     environment:
       # Домен для Let's Encrypt. Пусто → self-signed (tls internal)
       SOMI_DOMAIN: ""
@@ -38,8 +38,6 @@ services:
   # ---------------- PostgreSQL ----------------------------------------
   postgres:
     image: postgres:15-alpine
-    # Если Docker Hub недоступен — прокси реестра GitFlic:
-    #  image: registry.gitflic.ru/postgres:15-alpine
     environment:
       POSTGRES_DB: somi
       POSTGRES_USER: somi
@@ -62,7 +60,7 @@ services:
     extends:
       file: somi_common.yaml
       service: somi
-    image: registry.yandexcloud.net/cn1h0hnldug1ekgf4qtc/somi:latest
+    image: ${SOMI_REGISTRY:-registry.yandexcloud.net/cn1h0hnldug1ekgf4qtc}/somi:${SOMI_TAG:-latest}
     profiles: ["prod"]
 
   somi-dev:
