@@ -12,6 +12,7 @@
 ARG BASE_IMAGE=registry.astralinux.ru/library/astra/ubi18:latest
 FROM ${BASE_IMAGE}
 
+ARG BASE_IMAGE
 ARG TARGET_OS=alse1.8
 ARG DEBIAN_FRONTEND=noninteractive
 
