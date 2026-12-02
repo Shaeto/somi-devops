@@ -77,6 +77,7 @@ ARG SOMI_GIT_COMMIT=6d20ec77f63e4b5acafafe8c2f99b6b4b7df3fdf
 
 LABEL org.opencontainers.image.version=$SOMI_VERSION
 LABEL org.opencontainers.image.revision=$SOMI_GIT_COMMIT
+LABEL org.opencontainers.image.base.name="${BASE_IMAGE}"
 LABEL org.opencontainers.image.base.os=$TARGET_OS
 
 ARG SOMI_OHIF_VERSION=3.13.16-1

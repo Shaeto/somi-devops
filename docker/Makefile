@@ -18,16 +18,17 @@ somi:
 	docker image prune -f
 
 get-labels:
+	$(eval TARGET_OS := $(shell docker inspect --format='{{index .Config.Labels "org.opencontainers.image.base.os"}}' $(IMAGE_NAME):ci))
 	$(eval SOMI_VERSION := $(shell docker inspect --format='{{index .Config.Labels "org.opencontainers.image.version"}}' $(IMAGE_NAME):ci))
 	$(eval SOMI_GIT_COMMIT := $(shell docker inspect --format='{{index .Config.Labels "org.opencontainers.image.revision"}}' $(IMAGE_NAME):ci))
 	$(eval IMAGE_VERSION := $(if $(SOMI_GIT_COMMIT),$(SOMI_VERSION)-sha-$(SOMI_GIT_COMMIT),$(SOMI_VERSION)))
 
 push: get-labels
-	echo "Старт выгрузки контейнера СОМИ $(IMAGE_NAME):ci в $(REGISTRY_URL)/$(IMAGE_NAME):$(IMAGE_VERSION)"
-	docker tag $(IMAGE_NAME):ci "$(REGISTRY_URL)/$(IMAGE_NAME):$(IMAGE_VERSION)"
-	docker tag $(IMAGE_NAME):ci "$(REGISTRY_URL)/$(IMAGE_NAME):latest"
-	docker push "$(REGISTRY_URL)/$(IMAGE_NAME):$(IMAGE_VERSION)"
-	docker push "$(REGISTRY_URL)/$(IMAGE_NAME):latest"
+	echo "Старт выгрузки контейнера СОМИ $(IMAGE_NAME):ci в $(REGISTRY_URL)/$(IMAGE_NAME):$(IMAGE_VERSION)-$(TARGET_OS)"
+	docker tag $(IMAGE_NAME):ci "$(REGISTRY_URL)/$(IMAGE_NAME):$(IMAGE_VERSION)-$(TARGET_OS)"
+	docker tag $(IMAGE_NAME):ci "$(REGISTRY_URL)/$(IMAGE_NAME):latest-$(TARGET_OS)"
+	docker push "$(REGISTRY_URL)/$(IMAGE_NAME):$(IMAGE_VERSION)-$(TARGET_OS)"
+	docker push "$(REGISTRY_URL)/$(IMAGE_NAME):latest-$(TARGET_OS)"
 
 scout:
 	docker run --rm \
