@@ -1,0 +1,52 @@
+name: Template - Build and Push Container to Registry
+
+on:
+  workflow_call:
+    inputs:
+      registry:
+        description: 'Адрес реестра для авторизации'
+        required: true
+        type: string
+      registry_url:
+        description: 'URL реестра для выгрузки'
+        required: true
+        type: string
+      distro:
+        description: 'Целевой дистрибутив (dist)'
+        required: true
+        type: string
+      image:
+        description: 'Docker-образ для сборки'
+        required: true
+        type: string
+    secrets:
+      YC_API_KEY:
+        required: true
+
+jobs:
+  build-and-upload:
+    runs-on: ubuntu-latest
+    container:
+      image: ${{ inputs.image }}
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      TZ: Europe/Moscow
+      DISTRO: ${{ inputs.distro }}
+      REGISTRY_URL: ${{ inputs.registry }}
+      REGISTRY_URL: ${{ inputs.registry_url }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build container for ${{ inputs.distro }}
+        run: |
+          cd docker
+          TARGET_OS=$DISTRO REGISTRY_URL=$REGISTRY_URL make somi
+
+      - name: Upload container to Registry ${{ inputs.registry_url }}
+        run: |
+          cd docker
+          echo "$CR_TOKEN" | docker login --username iam --password-stdin "$REGISTRY"
+          TARGET_OS=$DISTRO REGISTRY_URL=$REGISTRY_URL make push
+          docker logout "$REGISTRY"
