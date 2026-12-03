@@ -10,6 +10,12 @@ SCRIPT_DIR=$(dirname "$(readlink -f "$0")")
 /usr/bin/echo "name=demo box" > /var/lib/somi/registration
 /usr/bin/chown somi:somi /var/lib/somi/registration
 
+# уведомления о демо режиме
+cp -f ${SCRIPT_DIR}/login_notice.en.md /var/lib/somi/conf/login_notice.en.md
+/usr/bin/chown somi:somi /var/lib/somi/conf/login_notice.en.md
+cp -f ${SCRIPT_DIR}/login_notice.ru.md /var/lib/somi/conf/login_notice.ru.md
+/usr/bin/chown somi:somi /var/lib/somi/conf/login_notice.ru.md
+
 # прописываем параметры доступа ядра хранения до базы данных (переменные переданы из compose)
 /usr/bin/somi-cli "/property/storagesDatabaseConnection set value='postgresql://${PGUSER}:${PGPASSWORD}@${PGHOST}:${PGPORT}/${PGDATABASE}'"
 
