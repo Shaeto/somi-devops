@@ -65,6 +65,14 @@ jobs:
         run: |
           make push
 
+      - name: Prepare escaped distro regex
+        id: regex
+        if: inputs.registry == 'ghcr.io'
+        run: |
+          # Экранируем точки (и другие спецсимволы регулярных выражений, если появятся)
+          ESCAPED_DISTRO=$(printf '%s' "${{ inputs.distro }}" | sed 's/[.[\*^$()+?{|]/\\&/g')
+          echo "escaped_distro=$ESCAPED_DISTRO" >> "$GITHUB_OUTPUT"
+
       - name: Cleanup old tagged images for -${{ inputs.distro }}
         if: inputs.registry == 'ghcr.io'
         uses: actions/delete-package-versions@v5
@@ -72,8 +80,7 @@ jobs:
           package-name: 'somi'
           package-type: 'container'
           min-versions-to-keep: 3
-          # Точка экранирована
-          tag-regex: '.*-${{ inputs.distro }}$'
+          ignore-versions: '^(?!.*-${{ steps.regex.outputs.escaped_distro }}$).*$'
 
       - name: Log out from Registry
         if: always()
