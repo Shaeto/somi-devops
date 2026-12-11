@@ -29,8 +29,7 @@ cd somi-devops
 
 ### 3. Launch the Pre-built Demo Environment
 ```sh
-TARGET_OS=trixie SOMI_REGISTRY=ghcr.io/shaeto \
-  docker compose --project-directory compose/demo up -d --pull always
+TARGET_OS=trixie SOMI_REGISTRY=ghcr.io/shaeto docker compose --project-directory compose/demo up -d --pull always
 ```
 
 ### 4. Verify Operation
@@ -53,16 +52,13 @@ TARGET_OS=trixie SOMI_REGISTRY=ghcr.io/shaeto \
 If you want to build the container locally instead of pulling the pre-built image:
 ```sh
 # Launch with local build
-TARGET_OS=trixie SOMI_REGISTRY=ghcr.io/shaeto \
-  docker compose --project-directory compose/demo --profile dev up -d --build
+TARGET_OS=trixie SOMI_REGISTRY=ghcr.io/shaeto docker compose --project-directory compose/demo --profile dev up -d --build
 
 # Stop
-TARGET_OS=trixie SOMI_REGISTRY=ghcr.io/shaeto \
-  docker compose --project-directory compose/demo --profile dev down
+TARGET_OS=trixie SOMI_REGISTRY=ghcr.io/shaeto docker compose --project-directory compose/demo --profile dev down
 
 # Standalone Docker container build via Make
-TARGET_OS=trixie SOMI_REGISTRY=ghcr.io/shaeto \
-  make somi-docker
+TARGET_OS=trixie SOMI_REGISTRY=ghcr.io/shaeto make somi-docker
 ```
 </details>
 
