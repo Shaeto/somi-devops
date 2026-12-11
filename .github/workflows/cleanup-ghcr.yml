@@ -1,0 +1,22 @@
+name: Cleanup Untagged GHCR Images
+
+on:
+  schedule:
+    - cron: '0 3 * * 0' # Каждое воскресенье в 03:00 UTC
+  workflow_dispatch:
+
+permissions:
+  packages: write
+
+jobs:
+  cleanup-untagged:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete untagged container versions
+        uses: actions/delete-package-versions@v5
+        with:
+          package-name: 'somi'
+          package-type: 'container'
+          delete-only-untagged-versions: 'true'
+          # Оставляем последние 3 untagged-версии на случай, если в момент запуска идет сборка
+          min-versions-to-keep: 3

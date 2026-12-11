@@ -65,6 +65,16 @@ jobs:
         run: |
           make push
 
+      - name: Cleanup old tagged images for -${{ inputs.distro }}
+        if: inputs.registry == 'ghcr.io'
+        uses: actions/delete-package-versions@v5
+        with:
+          package-name: 'somi'
+          package-type: 'container'
+          min-versions-to-keep: 3
+          # Точка экранирована
+          tag-regex: '.*-${{ inputs.distro }}$'
+
       - name: Log out from Registry
         if: always()
         run: docker logout "$REGISTRY"
