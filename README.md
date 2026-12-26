@@ -44,13 +44,13 @@ cp .env.alse18 .env
 docker compose up -d --pull always
 ```
 
-### 4. Проверка работы
+### 5. Проверка работы
 
 * **Веб-интерфейс / DICOM-вьювер:** откройте в браузере `https://localhost:8443`
   (пользователь **admin**, пароль **demo**)
 * **DICOM SCP:** AE **SOMI** TCP PORT **11104**
 
-### 5. Остановка и очистка стенда
+### 6. Остановка и очистка стенда
 
 ```sh
 docker compose down -v
@@ -58,7 +58,7 @@ docker compose down -v
 
 * **Остановка с сохранением данных для следующего запуска:**
 ```sh
-docker compose compose/demo down
+docker compose down
 ```
 
 <details>
