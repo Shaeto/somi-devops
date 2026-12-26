@@ -23,13 +23,25 @@ sudo apt update && sudo apt install -y make git docker.io docker-compose-v2
 
 ### 2. Клонирование репозитория
 ```sh
-git clone https://git@git.sourcecraft.dev/novoscript/somi-devops.git
-cd somi-devops
+git clone https://github.com/Shaeto/somi-devops.git
+cd somi-devops/compose/demo
 ```
 
-### 3. Запуск готового демо-стенда
+### 3. Конфигурация демо-стенда
+
+#### на базе Debian 13 (Trixie), реестр ghcr.io
 ```sh
-docker compose --project-directory compose/demo up -d --pull always
+cp .env.trixie .env
+```
+
+#### на базе Astra Linux 1.8 SE, реестр registry.yandexcloud.net
+```sh
+cp .env.alse18 .env
+```
+
+### 4. Запуск демо-стенда
+```sh
+docker compose up -d --pull always
 ```
 
 ### 4. Проверка работы
@@ -37,14 +49,17 @@ docker compose --project-directory compose/demo up -d --pull always
 * **Веб-интерфейс / DICOM-вьювер:** откройте в браузере `https://localhost:8443`
   (пользователь **admin**, пароль **demo**)
 * **DICOM SCP:** AE **SOMI** TCP PORT **11104**
-* **Остановка и очистка стенда:**
-  ```sh
-  docker compose --project-directory compose/demo down -v
-  ```
+
+### 5. Остановка и очистка стенда
+
+```sh
+docker compose down -v
+```
+
 * **Остановка с сохранением данных для следующего запуска:**
-  ```sh
-  docker compose --project-directory compose/demo down
-  ```
+```sh
+docker compose compose/demo down
+```
 
 <details>
 <summary><b>Для разработчиков: локальная сборка образа</b></summary>
@@ -52,13 +67,10 @@ docker compose --project-directory compose/demo up -d --pull always
 Если вы хотите собрать контейнер локально вместо загрузки готового образа:
 ```sh
 # Запуск с локальной сборкой
-docker compose --project-directory compose/demo --profile dev up -d --build
+docker compose --profile dev up -d --build
 
 # Остановка
-docker compose --project-directory compose/demo --profile dev down
-
-# Отдельная сборка Docker-контейнера через Make
-make somi-docker
+docker compose --profile dev down
 ```
 </details>
 
