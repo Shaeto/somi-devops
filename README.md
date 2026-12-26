@@ -7,7 +7,7 @@
 
 Скрипты, конфигурации и манифесты для быстрого запуска демонстрации, развертывания в Docker и установки **СОМИ (Система обработки медицинской информации)** на выделенных серверах (включая **Astra Linux 1.8**).
 
-* **Исходный код ядра СОМИ (AGPLv3):** [sourcecraft.dev/novoscript/somi](https://sourcecraft.dev/novoscript/somi)
+* **Исходный код ядра СОМИ (AGPLv3):** [github.com/Shaeto/somi](https://github.com/Shaeto/somi)
 * **Официальный сайт:** [novoscript.ru](https://novoscript.ru)
 
 ---
@@ -67,10 +67,10 @@ docker compose down
 Если вы хотите собрать контейнер локально вместо загрузки готового образа:
 ```sh
 # Запуск с локальной сборкой
-docker compose --profile dev up -d --build
+COMPOSE_PROFILES=dev docker compose up -d --build
 
 # Остановка
-docker compose --profile dev down
+COMPOSE_PROFILES=dev docker compose down
 ```
 </details>
 
