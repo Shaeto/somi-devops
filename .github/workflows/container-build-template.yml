@@ -80,6 +80,8 @@ jobs:
           package-name: 'somi'
           package-type: 'container'
           min-versions-to-keep: 3
+          num-old-versions-to-delete: 50
+          delete-only-untagged-versions: false
           ignore-versions: '^(?!.*-${{ steps.regex.outputs.escaped_distro }}$).*$'
 
       - name: Log out from Registry
