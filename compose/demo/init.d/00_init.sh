@@ -2,7 +2,7 @@
 
 # инициализация демонстрационной среды СОМИ
 
-SCRIPT_DIR=$(dirname "$(readlink -f "$0")")
+SCRIPT_DIR="$(dirname "$(readlink -f "$0")")"
 
 # серийный номер устройства
 /usr/bin/echo "00000001" > /var/lib/somi/serial

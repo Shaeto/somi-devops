@@ -1,0 +1,196 @@
+# dicom_certs.lib — библиотека генерации демонстрационных сертификатов DICOM (BCP 195)
+# Подключение: . "$SCRIPT_DIR/dicom_certs.lib"
+
+# Генерация случайного положительного 128-битного серийного номера (RFC 5280)
+_dicom_gen_serial() {
+    _hex="$(openssl rand -hex 16)" || return 1
+    # Принудительно обнуляем старший бит первого байта (оставляем 0..7),
+    # чтобы ASN.1 INTEGER всегда кодировался как положительное число
+    _first_nibble="$(printf '%s' "${_hex}" | cut -c1)"
+    _rest="$(printf '%s' "${_hex}" | cut -c2-)"
+    case "${_first_nibble}" in
+        8|9|a|A) _first_nibble="1" ;;
+        b|B)     _first_nibble="3" ;;
+        c|C)     _first_nibble="4" ;;
+        d|D)     _first_nibble="5" ;;
+        e|E)     _first_nibble="6" ;;
+        f|F)     _first_nibble="7" ;;
+    esac
+    printf '0x%s%s\n' "${_first_nibble}" "${_rest}"
+}
+
+# Генерация корневого центра сертификации (Root CA)
+# Использование: dicom_gen_root_ca <out_dir> [days_ca] [org_name] [ca_cn]
+dicom_gen_root_ca() {
+    _out_dir="${1:?Не указан каталог вывода}"
+    _days_ca="${2:-3650}"
+    _org_name="${3:-SOMI Demo Medical Network}"
+    _ca_cn="${4:-SOMI Demo Root CA}"
+
+    mkdir -p "${_out_dir}" || return 1
+    chmod 700 "${_out_dir}" || return 1
+
+    _ca_cnf="$(mktemp)" || return 1
+    _serial="$(_dicom_gen_serial)" || { rm -f "${_ca_cnf}"; return 1; }
+
+    openssl ecparam -name secp384r1 -genkey -noout -out "${_out_dir}/ca.key" || {
+        rm -f "${_ca_cnf}"
+        return 1
+    }
+    chmod 600 "${_out_dir}/ca.key"
+
+    cat > "${_ca_cnf}" <<EOF
+[ req ]
+default_bits       = 384
+prompt             = no
+default_md         = sha384
+distinguished_name = dn
+x509_extensions    = v3_ca
+
+[ dn ]
+C  = RU
+O  = ${_org_name}
+CN = ${_ca_cn}
+
+[ v3_ca ]
+subjectKeyIdentifier   = hash
+authorityKeyIdentifier = keyid:always,issuer
+basicConstraints       = critical, CA:TRUE, pathlen:0
+keyUsage               = critical, digitalSignature, cRLSign, keyCertSign
+EOF
+
+    openssl req -x509 -new -nodes \
+        -key "${_out_dir}/ca.key" \
+        -set_serial "${_serial}" \
+        -sha384 \
+        -days "${_days_ca}" \
+        -out "${_out_dir}/ca.crt" \
+        -config "${_ca_cnf}" || {
+        rm -f "${_ca_cnf}"
+        return 1
+    }
+
+    rm -f "${_ca_cnf}"
+}
+
+# Генерация рабочего сертификата узла, подписанного существующим Root CA
+# Использование: dicom_gen_node_cert <out_dir> <node_name> [node_dns] [node_ip] [days_node] [org_name]
+dicom_gen_node_cert() {
+    _out_dir="${1:?Не указан каталог вывода}"
+    _node_name="${2:?Не указано имя узла}"
+    _node_dns="${3:-${_node_name}.local}"
+    _node_ip="${4:-127.0.0.1}"
+    _days_node="${5:-365}"
+    _org_name="${6:-SOMI Demo Medical Network}"
+
+    if [ ! -f "${_out_dir}/ca.crt" ] || [ ! -f "${_out_dir}/ca.key" ]; then
+        printf 'Ошибка: не найдены ca.crt или ca.key в %s\n' "${_out_dir}" >&2
+        return 1
+    fi
+
+    _node_cnf="$(mktemp)" || return 1
+    _node_csr="$(mktemp)" || { rm -f "${_node_cnf}"; return 1; }
+    _serial="$(_dicom_gen_serial)" || { rm -f "${_node_cnf}" "${_node_csr}"; return 1; }
+
+    openssl ecparam -name prime256v1 -genkey -noout -out "${_out_dir}/${_node_name}.key" || {
+        rm -f "${_node_cnf}" "${_node_csr}"
+        return 1
+    }
+    chmod 600 "${_out_dir}/${_node_name}.key"
+
+    cat > "${_node_cnf}" <<EOF
+[ req ]
+prompt             = no
+default_md         = sha256
+distinguished_name = dn
+req_extensions     = v3_req
+
+[ dn ]
+C  = RU
+O  = ${_org_name}
+CN = ${_node_dns}
+
+[ v3_req ]
+basicConstraints     = critical, CA:FALSE
+keyUsage             = critical, digitalSignature, keyEncipherment
+extendedKeyUsage     = serverAuth, clientAuth
+subjectAltName       = @alt_names
+
+[ alt_names ]
+DNS.1 = ${_node_dns}
+DNS.2 = localhost
+IP.1  = ${_node_ip}
+IP.2  = 127.0.0.1
+EOF
+
+    openssl req -new \
+        -key "${_out_dir}/${_node_name}.key" \
+        -out "${_node_csr}" \
+        -config "${_node_cnf}" || {
+        rm -f "${_node_cnf}" "${_node_csr}"
+        return 1
+    }
+
+    openssl x509 -req \
+        -in "${_node_csr}" \
+        -CA "${_out_dir}/ca.crt" \
+        -CAkey "${_out_dir}/ca.key" \
+        -set_serial "${_serial}" \
+        -out "${_out_dir}/${_node_name}.crt" \
+        -days "${_days_node}" \
+        -sha256 \
+        -extfile "${_node_cnf}" \
+        -extensions v3_req || {
+        rm -f "${_node_cnf}" "${_node_csr}"
+        return 1
+    }
+
+    cat "${_out_dir}/${_node_name}.crt" "${_out_dir}/ca.crt" > "${_out_dir}/${_node_name}_fullchain.crt"
+
+    rm -f "${_node_cnf}" "${_node_csr}"
+
+    openssl verify -CAfile "${_out_dir}/ca.crt" "${_out_dir}/${_node_name}.crt" >/dev/null
+}
+
+# Получение SHA-256 отпечатка сертификата
+# Использование: dicom_get_cert_fingerprint <cert_path> [colon|plain]
+dicom_get_cert_fingerprint() {
+    _cert_path="${1:?Не указан путь к сертификату}"
+    _format="${2:-plain}"
+
+    _fp="$(openssl x509 -in "${_cert_path}" -noout -fingerprint -sha256 | cut -d'=' -f2)" || return 1
+
+    if [ "${_format}" = "colon" ]; then
+        printf '%s\n' "${_fp}"
+    else
+        printf '%s\n' "${_fp}" | tr -d ':'
+    fi
+}
+
+# Основная функция: генерация полной демонстрационной цепочки (Root CA + рабочий сертификат)
+# Использование: dicom_gen_demo_certs [out_dir] [node_name] [node_dns] [node_ip] [days_node] [days_ca]
+dicom_gen_demo_certs() {
+    _out_dir="${1:-./dicom_certs}"
+    _node_name="${2:-somi-router}"
+    _node_dns="${3:-${_node_name}.local}"
+    _node_ip="${4:-127.0.0.1}"
+    _days_node="${5:-365}"
+    _days_ca="${6:-3650}"
+
+    if [ ! -f "${_out_dir}/ca.crt" ] || [ ! -f "${_out_dir}/ca.key" ]; then
+        dicom_gen_root_ca "${_out_dir}" "${_days_ca}" || return 1
+    fi
+
+    dicom_gen_node_cert "${_out_dir}" "${_node_name}" "${_node_dns}" "${_node_ip}" "${_days_node}" || return 1
+
+    _fp_plain="$(dicom_get_cert_fingerprint "${_out_dir}/${_node_name}.crt" plain)"
+    _fp_colon="$(dicom_get_cert_fingerprint "${_out_dir}/${_node_name}.crt" colon)"
+
+    printf 'Цепочка сертификатов создана в %s:\n' "${_out_dir}"
+    printf '  CA:         %s/ca.crt\n' "${_out_dir}"
+    printf '  Cert:       %s/%s.crt\n' "${_out_dir}" "${_node_name}"
+    printf '  Key:        %s/%s.key\n' "${_out_dir}" "${_node_name}"
+    printf '  Fullchain:  %s/%s_fullchain.crt\n' "${_out_dir}" "${_node_name}"
+    printf '  SHA-256:    %s\n' "${_fp_plain}"
+    printf '  SHA-256(:): %s\n' "${_fp_colon}"
+}
