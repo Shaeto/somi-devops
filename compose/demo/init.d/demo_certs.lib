@@ -1,8 +1,8 @@
-# dicom_certs.lib — библиотека генерации демонстрационных сертификатов DICOM (BCP 195)
-# Подключение: . "$SCRIPT_DIR/dicom_certs.lib"
+# demo_certs.lib — библиотека генерации демонстрационных сертификатов DICOM (BCP 195) и HL7
+# Подключение: . "$SCRIPT_DIR/demo_certs.lib"
 
 # Генерация случайного положительного 128-битного серийного номера (RFC 5280)
-_dicom_gen_serial() {
+_demo_gen_serial() {
     _hex="$(openssl rand -hex 16)" || return 1
     # Принудительно обнуляем старший бит первого байта (оставляем 0..7),
     # чтобы ASN.1 INTEGER всегда кодировался как положительное число
@@ -20,8 +20,8 @@ _dicom_gen_serial() {
 }
 
 # Генерация корневого центра сертификации (Root CA)
-# Использование: dicom_gen_root_ca <out_dir> [days_ca] [org_name] [ca_cn]
-dicom_gen_root_ca() {
+# Использование: demo_gen_root_ca <out_dir> [days_ca] [org_name] [ca_cn]
+demo_gen_root_ca() {
     _out_dir="${1:?Не указан каталог вывода}"
     _days_ca="${2:-3650}"
     _org_name="${3:-SOMI Demo Medical Network}"
@@ -31,7 +31,7 @@ dicom_gen_root_ca() {
     chmod 700 "${_out_dir}" || return 1
 
     _ca_cnf="$(mktemp)" || return 1
-    _serial="$(_dicom_gen_serial)" || { rm -f "${_ca_cnf}"; return 1; }
+    _serial="$(_demo_gen_serial)" || { rm -f "${_ca_cnf}"; return 1; }
 
     openssl ecparam -name secp384r1 -genkey -noout -out "${_out_dir}/ca.key" || {
         rm -f "${_ca_cnf}"
@@ -74,8 +74,8 @@ EOF
 }
 
 # Генерация рабочего сертификата узла, подписанного существующим Root CA
-# Использование: dicom_gen_node_cert <out_dir> <node_name> [node_dns] [node_ip] [days_node] [org_name]
-dicom_gen_node_cert() {
+# Использование: demo_gen_node_cert <out_dir> <node_name> [node_dns] [node_ip] [days_node] [org_name]
+demo_gen_node_cert() {
     _out_dir="${1:?Не указан каталог вывода}"
     _node_name="${2:?Не указано имя узла}"
     _node_dns="${3:-${_node_name}.local}"
@@ -90,7 +90,7 @@ dicom_gen_node_cert() {
 
     _node_cnf="$(mktemp)" || return 1
     _node_csr="$(mktemp)" || { rm -f "${_node_cnf}"; return 1; }
-    _serial="$(_dicom_gen_serial)" || { rm -f "${_node_cnf}" "${_node_csr}"; return 1; }
+    _serial="$(_demo_gen_serial)" || { rm -f "${_node_cnf}" "${_node_csr}"; return 1; }
 
     openssl ecparam -name prime256v1 -genkey -noout -out "${_out_dir}/${_node_name}.key" || {
         rm -f "${_node_cnf}" "${_node_csr}"
@@ -153,8 +153,8 @@ EOF
 }
 
 # Получение SHA-256 отпечатка сертификата
-# Использование: dicom_get_cert_fingerprint <cert_path> [colon|plain]
-dicom_get_cert_fingerprint() {
+# Использование: demo_get_cert_fingerprint <cert_path> [colon|plain]
+demo_get_cert_fingerprint() {
     _cert_path="${1:?Не указан путь к сертификату}"
     _format="${2:-plain}"
 
@@ -168,9 +168,9 @@ dicom_get_cert_fingerprint() {
 }
 
 # Основная функция: генерация полной демонстрационной цепочки (Root CA + рабочий сертификат)
-# Использование: dicom_gen_demo_certs [out_dir] [node_name] [node_dns] [node_ip] [days_node] [days_ca]
-dicom_gen_demo_certs() {
-    _out_dir="${1:-./dicom_certs}"
+# Использование: demo_gen_demo_certs [out_dir] [node_name] [node_dns] [node_ip] [days_node] [days_ca]
+demo_gen_demo_certs() {
+    _out_dir="${1:-./demo_certs}"
     _node_name="${2:-somi-router}"
     _node_dns="${3:-${_node_name}.local}"
     _node_ip="${4:-127.0.0.1}"
@@ -178,13 +178,13 @@ dicom_gen_demo_certs() {
     _days_ca="${6:-3650}"
 
     if [ ! -f "${_out_dir}/ca.crt" ] || [ ! -f "${_out_dir}/ca.key" ]; then
-        dicom_gen_root_ca "${_out_dir}" "${_days_ca}" || return 1
+        demo_gen_root_ca "${_out_dir}" "${_days_ca}" || return 1
     fi
 
-    dicom_gen_node_cert "${_out_dir}" "${_node_name}" "${_node_dns}" "${_node_ip}" "${_days_node}" || return 1
+    demo_gen_node_cert "${_out_dir}" "${_node_name}" "${_node_dns}" "${_node_ip}" "${_days_node}" || return 1
 
-    _fp_plain="$(dicom_get_cert_fingerprint "${_out_dir}/${_node_name}.crt" plain)"
-    _fp_colon="$(dicom_get_cert_fingerprint "${_out_dir}/${_node_name}.crt" colon)"
+    _fp_plain="$(demo_get_cert_fingerprint "${_out_dir}/${_node_name}.crt" plain)"
+    _fp_colon="$(demo_get_cert_fingerprint "${_out_dir}/${_node_name}.crt" colon)"
 
     printf 'Цепочка сертификатов создана в %s:\n' "${_out_dir}"
     printf '  CA:         %s/ca.crt\n' "${_out_dir}"
