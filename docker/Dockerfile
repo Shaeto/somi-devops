@@ -73,8 +73,8 @@ RUN if [ -f /etc/logrotate.d/apache2 ]; then \
     fi
 
 # --- deb-репозиторий СОМИ --------------------------------------------
-ARG SOMI_VERSION=4.5.0-71
-ARG SOMI_GIT_COMMIT=7e62bbbab41576df0979f7a880bc09a5edcd19d2
+ARG SOMI_VERSION=4.5.0-72
+ARG SOMI_GIT_COMMIT=f16b0e020521a4025f71947367a288d480bce1fa
 
 LABEL org.opencontainers.image.version=$SOMI_VERSION
 LABEL org.opencontainers.image.revision=$SOMI_GIT_COMMIT
