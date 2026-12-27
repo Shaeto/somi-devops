@@ -158,6 +158,6 @@ RUN chmod +x /usr/local/bin/run-somi-init.sh
 
 WORKDIR /var/lib/somi
 ENV SOMI_ROOT=""
-EXPOSE 8080 104
+EXPOSE 8080 104 105
 
 ENTRYPOINT ["/init"]
