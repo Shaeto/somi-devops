@@ -24,6 +24,7 @@ RUN set -eux; \
         logrotate \
         cron \
         apache2 \
+        openssl \
         postgresql-client \
         curl \
         gnupg \
@@ -52,25 +53,6 @@ RUN set -eux; \
     getent passwd 10001 >/dev/null || useradd -r -u 10001 -g somi \
         -d /var/somi -s /sbin/nologin somi
 
-# --- Настройка apache2 под работу в контейнере -----------------------
-RUN sed -i 's/^Listen 80$/Listen 127.0.0.1:8080/' /etc/apache2/ports.conf
-RUN echo "ServerName localhost" >> /etc/apache2/apache2.conf
-
-RUN set -eux; \
-    a2dissite 000-default || true; \
-    a2disconf other-vhosts-access-log || true; \
-    if [ "${TARGET_OS}" = "alse1.8" ]; then \
-        /usr/bin/sed -i "s/^[[:blank:]\#]*AstraMode.*on.*$/AstraMode off/" /etc/apache2/apache2.conf || true; \
-        /usr/bin/sed -i "s/^[[:blank:]\#]*AstraAudit.*on.*$/AstraAudit off/" /etc/apache2/apache2.conf || true; \
-    fi; \
-    mkdir -p /var/log/apache2; \
-    chown -R 10001:10001 /var/log/apache2
-
-RUN mkdir -p /var/run/apache2 && chown -R 10001:10001 /var/run/apache2
-
-RUN if [ -f /etc/logrotate.d/apache2 ]; then \
-        sed -i 's|invoke-rc.d apache2 reload.*|apache2 -k graceful|g' /etc/logrotate.d/apache2; \
-    fi
 
 # --- deb-репозиторий СОМИ --------------------------------------------
 ARG SOMI_VERSION=4.5.0-73
@@ -132,12 +114,7 @@ RUN set -eux; \
         somi-ohif-viewer=${SOMI_OHIF_VERSION}; \
     dpkg -l | grep -E '^ii  (somi|postgresql)' || true; \
     dpkg -l | grep -E '^(ii\s+(postgresql-[0-9]+|postgresql-common))' && \
-        { echo "FATAL: сервер postgresql попал в образ"; exit 1; } || true; \
-    a2dismod ssl -f || true; \
-    echo "Define SOMI_DISABLE_HTTPS_REDIRECT true" > /etc/apache2/conf.d/somi.d/general-demobox.conf || true; \
-    echo "Define SOMI_PRODUCTION true" >> /etc/apache2/conf.d/somi.d/general-demobox.conf || true; \
-    a2ensite somi || true; \
-    sed -i 's#<VirtualHost \*:80>#<VirtualHost *:8080>#g' /etc/apache2/sites-available/somi.conf
+        { echo "FATAL: сервер postgresql попал в образ"; exit 1; } || true;
 
 # --- Сидирование /var/lib/somi ---------------------------------------
 RUN cp -a /var/lib/somi /opt/somi-var-lib-defaults && \
@@ -147,6 +124,47 @@ RUN cp -a /var/lib/somi /opt/somi-var-lib-defaults && \
 RUN set -eux; \
     mkdir -p /var/somi /var/run/somi /var/log/somi /var/run/somi/session/php; \
     chown -R 10001:10001 /var/somi /var/run/somi /var/log/somi
+
+# --- Настройка apache2 под работу в контейнере (после установки пакетов СОМИ) ---
+RUN set -eux; \
+    a2enmod ssl headers rewrite; \
+    a2dissite 000-default || true; \
+    a2disconf other-vhosts-access-log || true; \
+    \
+    # Дефолтный порт 443, если не переопределен при запуске контейнера
+    echo 'export HTTPS_PORT=${HTTPS_PORT:-443}' >> /etc/apache2/envvars; \
+    \
+    # Отключаем 80 порт и переводим 443 на переменную ${HTTPS_PORT}
+    sed -i 's/^Listen 80$/#Listen 80/' /etc/apache2/ports.conf; \
+    sed -i 's/Listen 443/Listen ${HTTPS_PORT}/g' /etc/apache2/ports.conf; \
+    sed -i '/<VirtualHost \*:80>/,/<\/VirtualHost>/d' /etc/apache2/sites-available/somi.conf; \
+    \
+    # Настраиваем somi.conf: убираем :443 из ServerName и меняем порт VirtualHost
+    sed -i 's/ServerName somi.novoscript.ru:443/ServerName somi.novoscript.ru/g' /etc/apache2/sites-available/somi.conf; \
+    sed -i -E 's/<VirtualHost[[:space:]]+(_default_|\*):443>/<VirtualHost *:${HTTPS_PORT}>/g' /etc/apache2/sites-available/somi.conf; \
+    \
+    # Подменяем дефолтные пути сертификатов в somi.conf на /var/lib/somi/ssl/
+    sed -i 's|/etc/ssl/certs/localhost.crt|/var/lib/somi/ssl/somi.crt|g' /etc/apache2/sites-available/somi.conf; \
+    sed -i 's|/etc/ssl/private/localhost.key|/var/lib/somi/ssl/somi.key|g' /etc/apache2/sites-available/somi.conf; \
+    sed -i 's|/etc/pki/tls/certs/localhost.crt|/var/lib/somi/ssl/somi.crt|g' /etc/apache2/sites-available/somi.conf; \
+    sed -i 's|/etc/pki/tls/private/localhost.key|/var/lib/somi/ssl/somi.key|g' /etc/apache2/sites-available/somi.conf; \
+    sed -i 's|SSLCACertificateFile /etc/pki/tls/certs/ca-bundle.crt|# SSLCACertificateFile|g' /etc/apache2/sites-available/somi.conf; \
+    \
+    echo "Define SOMI_DISABLE_HTTPS_REDIRECT true" > /etc/apache2/conf.d/somi.d/general-demobox.conf; \
+    echo "Define SOMI_PRODUCTION true" >> /etc/apache2/conf.d/somi.d/general-demobox.conf; \
+    a2ensite somi; \
+    echo "ServerName localhost" >> /etc/apache2/apache2.conf; \
+    \
+    if [ "${TARGET_OS}" = "alse1.8" ]; then \
+        /usr/bin/sed -i "s/^[[:blank:]\#]*AstraMode.*on.*$/AstraMode off/" /etc/apache2/apache2.conf || true; \
+        /usr/bin/sed -i "s/^[[:blank:]\#]*AstraAudit.*on.*$/AstraAudit off/" /etc/apache2/apache2.conf || true; \
+    fi; \
+    mkdir -p /var/log/apache2 /var/run/apache2; \
+    chown -R 10001:10001 /var/log/apache2 /var/run/apache2
+
+RUN if [ -f /etc/logrotate.d/apache2 ]; then \
+        sed -i 's|invoke-rc.d apache2 reload.*|apache2 -k graceful|g' /etc/logrotate.d/apache2; \
+    fi
 
 # --- Копирование конфигурации s6-overlay -----------------------------
 COPY s6-rc.d/ /etc/s6-overlay/s6-rc.d/
@@ -158,6 +176,6 @@ RUN chmod +x /usr/local/bin/run-somi-init.sh
 
 WORKDIR /var/lib/somi
 ENV SOMI_ROOT=""
-EXPOSE 8080 104 105
+EXPOSE 8443 104 105
 
 ENTRYPOINT ["/init"]

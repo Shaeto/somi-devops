@@ -4,14 +4,20 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-    networks:
-      default:
-        aliases:
-          - somi
+    # Единый сетевой стек с хостом: Web UI (HTTPS_PORT) и все DICOM/HL7 порты,
+    # создаваемые пользователем через UI, открываются напрямую на хосте
+    network_mode: host
+    cap_add:
+      - NET_BIND_SERVICE
     environment:
-      # БД: имя сервиса compose = хост. Имена PGHOST/PGUSER/PGPASSWORD —
-      # стандартные для libpq и совпадают с K8s-развёртыванием
-      PGHOST: postgres
+      # Порт встроенного Apache2 (HTTPS). В демо по умолчанию 8443,
+      # чтобы не требовать привилегированных портов (< 1024) на машине разработчика
+      HTTPS_PORT: "${HTTPS_PORT:-8443}"
+      # Домен/IP для автогенерации начального TLS-сертификата при первом запуске
+      SOMI_DOMAIN: "${SOMI_DOMAIN:-localhost}"
+      # БД: подключение через Unix-сокет (без открытия TCP-портов на хосте).
+      # Имена PGHOST/PGUSER/PGPASSWORD — стандартные для libpq
+      PGHOST: /var/run/postgresql
       PGPORT: "5432"
       PGUSER: somi
       PGPASSWORD: somi_demo
@@ -23,21 +29,18 @@ services:
       LANGUAGE: ru_RU:ru
       LC_ALL: ru_RU.UTF-8
       TZ: Europe/Moscow
-    ports:
-      # DICOM C-STORE. По умолчанию 11104 на хосте (настраивается через DICOM_PORT),
-      # чтобы не требовать root и не конфликтовать с существующими службами
-      - "${DICOM_PORT:-11104}:104"
-      - "${DICOM_TLS_PORT:-11105}:105"
     volumes:
+      # Unix-сокет PostgreSQL
+      - pg-socket:/var/run/postgresql
       # Хранилища СОМИ — процессы создают внутреннюю структуру сами,
       # монтируется целиком, вложенные каталоги заранее не создаём
       - somi-data:/var/somi
-      # Конфиги/PKI — при пустом томе entrypoint восстановит заводские
-      # конфиги из /opt/somi-var-lib-defaults
+      # Конфиги/PKI (включая SSL-сертификаты в /var/lib/somi/ssl) —
+      # при пустом томе entrypoint восстановит заводские конфиги из /opt/somi-var-lib-defaults
       - somi-conf:/var/lib/somi
       # Логи можно смотреть в контейнере: docker compose exec somi ls /var/log/somi
-      # либо раскомментируйте bind-том:
-      # - ./logs:/var/log/somi
+      # и в .log файлах каталога ./logs
+      - ./logs:/var/log/somi
       # Все .sh файлы из init.d папки выполняются автоматически при каждом старте контейнера
       # мы используем это для инициализации демонстрационной среды
       - ./init.d:/somi-init.d:ro
