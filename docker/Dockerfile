@@ -53,7 +53,7 @@ RUN set -eux; \
         -d /var/somi -s /sbin/nologin somi
 
 # --- Настройка apache2 под работу в контейнере -----------------------
-RUN sed -i 's/^Listen 80$/Listen 8080/' /etc/apache2/ports.conf
+RUN sed -i 's/^Listen 80$/Listen 127.0.0.1:8080/' /etc/apache2/ports.conf
 RUN echo "ServerName localhost" >> /etc/apache2/apache2.conf
 
 RUN set -eux; \
@@ -73,8 +73,8 @@ RUN if [ -f /etc/logrotate.d/apache2 ]; then \
     fi
 
 # --- deb-репозиторий СОМИ --------------------------------------------
-ARG SOMI_VERSION=4.5.0-72
-ARG SOMI_GIT_COMMIT=f16b0e020521a4025f71947367a288d480bce1fa
+ARG SOMI_VERSION=4.5.0-73
+ARG SOMI_GIT_COMMIT=5cbbd37e9a66451dadb357ec8b643e52033c133f
 
 LABEL org.opencontainers.image.version=$SOMI_VERSION
 LABEL org.opencontainers.image.revision=$SOMI_GIT_COMMIT
