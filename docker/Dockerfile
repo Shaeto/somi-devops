@@ -55,8 +55,8 @@ RUN set -eux; \
 
 
 # --- deb-репозиторий СОМИ --------------------------------------------
-ARG SOMI_VERSION=4.5.0-74
-ARG SOMI_GIT_COMMIT=1ebc879f6aed2c8cd67b8254b2efb0e66db58fe0
+ARG SOMI_VERSION=4.5.0-75
+ARG SOMI_GIT_COMMIT=d4478cc9f28bfe8e64ef302e81f1fa35bba291a2
 
 LABEL org.opencontainers.image.version=$SOMI_VERSION
 LABEL org.opencontainers.image.revision=$SOMI_GIT_COMMIT
