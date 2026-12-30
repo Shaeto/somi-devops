@@ -1,0 +1,27 @@
+#cloud-config
+
+bootcmd:
+  - sysctl -w net.ipv4.ip_unprivileged_port_start=104
+  - sysctl -w net.core.somaxconn=4096
+
+write_files:
+  - path: /etc/sysctl.d/99-somi.conf
+    permissions: '0644'
+    content: |
+      net.ipv4.ip_unprivileged_port_start=104
+      net.core.somaxconn=4096
+
+__INIT_D_FILES__
+
+runcmd:
+  - sysctl --system
+  - chown -R 10001:10001 /etc/somi-init.d
+  - |
+    for i in $$(seq 1 30); do
+      mountpoint -q /mnt/somi-data && break
+      sleep 1
+    done
+  - mkdir -p /mnt/somi-data/pg /mnt/somi-data/spool /mnt/somi-data/conf /mnt/somi-data/state /mnt/somi-data/logs /mnt/somi-data/backups
+  - chown -R 10001:10001 /mnt/somi-data/spool /mnt/somi-data/conf /mnt/somi-data/state /mnt/somi-data/logs /mnt/somi-data/backups
+  - chown -R 70:70 /mnt/somi-data/pg
+  - docker rm -f somi somi-postgres || true

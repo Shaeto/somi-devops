@@ -1,0 +1,52 @@
+version: '3.7'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: somi-postgres
+    restart: always
+    environment:
+      POSTGRES_DB: somi
+      POSTGRES_USER: somi
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-somi_internal_db_pass}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - /mnt/somi-data/pg:/var/lib/postgresql/data
+      - pg_socket:/var/run/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U somi -d somi"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  somi:
+    image: registry.yandexcloud.net/cn1h0hnldug1ekgf4qtc/somi:4.5.0-74-sha-1ebc879f6aed2c8cd67b8254b2efb0e66db58fe0-alse1.8
+    container_name: somi
+    restart: always
+    network_mode: host
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: /var/run/postgresql
+      PGDATABASE: somi
+      PGUSER: somi
+      PGPASSWORD: ${POSTGRES_PASSWORD:-somi_internal_db_pass}
+      SOMI_ADMIN_PASSWORD: ${SOMI_ADMIN_PASSWORD:-}
+      SOMI_INSTALL_SCHEMA: "1"
+    volumes:
+      - /mnt/somi-data/spool:/var/somi
+      - /mnt/somi-data/conf:/etc/somi
+      - /mnt/somi-data/state:/var/lib/somi
+      - /mnt/somi-data/logs:/var/log/somi
+      - /mnt/somi-data/backups:/var/backups/somi
+      - /etc/somi-init.d:/somi-init.d:ro
+      - pg_socket:/var/run/postgresql
+
+volumes:
+  pg_socket:
+
+x-yc-disks:
+  - device_name: somi-data
+    fs_type: ext4
+    host_path: /mnt/somi-data
